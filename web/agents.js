@@ -1,0 +1,380 @@
+/* Pocket Developer Lab — Four-Agent Collaboration & Diff Approval Engine */
+(() => {
+  'use strict';
+
+  const AGENTS = [
+    {
+      id: 'architect',
+      name: 'Architect AI',
+      short: 'Architect',
+      icon: 'code',
+      role: 'Architecture, stack choices, file structure, task breakdown',
+      systemPrompt:
+        'You are Architect AI inside Pocket Developer Lab. Understand user requirements, design clean modular architecture, pick the best lightweight/free stack, break down tasks clearly, and specify exact file paths to create or update. Be concise and concrete.'
+    },
+    {
+      id: 'developer',
+      name: 'Developer AI',
+      short: 'Developer',
+      icon: 'terminal',
+      role: 'Writes complete production code across frontend, backend, mobile & scripts',
+      systemPrompt:
+        'You are Developer AI inside Pocket Developer Lab. Write complete, production-quality, runnable code — never placeholders or stubs. Whenever you create or modify a file, output the complete file inside a fenced code block tagged with `file:relative/path.ext` like:\n```file:index.html\n...\n```\nExplain changes briefly outside the code blocks.'
+    },
+    {
+      id: 'debugger',
+      name: 'Debugger AI',
+      short: 'Debugger',
+      icon: 'bug',
+      role: 'Detects bugs, stack traces, security vulnerabilities and performance issues',
+      systemPrompt:
+        'You are Debugger AI inside Pocket Developer Lab. Inspect the codebase and recent proposals for syntax errors, runtime edge cases, XSS/injection/secret leaks, broken paths, and performance issues. If a fix is needed, provide the corrected complete file inside a ```file:relative/path.ext``` block.'
+    },
+    {
+      id: 'tester',
+      name: 'Tester & Reviewer AI',
+      short: 'Tester',
+      icon: 'flask',
+      role: 'Writes tests, validates builds, reviews quality and requirement coverage',
+      systemPrompt:
+        'You are Tester & Reviewer AI inside Pocket Developer Lab. Verify requirements are met, check edge cases, review code quality, and write runnable tests (for JS projects, write `tests/app.test.js` using simple `test(name, fn)` and `assert(cond, msg)` inside a ```file:tests/app.test.js``` block so the built-in test runner can execute them).'
+    }
+  ];
+
+  const MODES = [
+    { id: 'all', label: 'All Agents' },
+    { id: 'architect', label: 'Architect' },
+    { id: 'developer', label: 'Developer' },
+    { id: 'debugger', label: 'Debugging' },
+    { id: 'review', label: 'Code Review' },
+    { id: 'autonomous', label: 'Autonomous' }
+  ];
+
+  const CHAT_PREFIX = 'pdl.chat.v1.';
+  const TASK_PREFIX = 'pdl.tasks.v1.';
+
+  const runtime = {
+    busy: false,
+    agentStatuses: { architect: 'idle', developer: 'idle', debugger: 'idle', tester: 'idle' },
+    autoApply: false,
+    listeners: new Set()
+  };
+
+  function emit() {
+    runtime.listeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+  }
+
+  function onUpdate(fn) {
+    runtime.listeners.add(fn);
+    return () => runtime.listeners.delete(fn);
+  }
+
+  function loadThread(projectId) {
+    if (!projectId) return [];
+    try {
+      const list = JSON.parse(localStorage.getItem(CHAT_PREFIX + projectId) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch { return []; }
+  }
+
+  function saveThread(projectId, list) {
+    if (!projectId) return;
+    const trimmed = list.slice(-80);
+    try { localStorage.setItem(CHAT_PREFIX + projectId, JSON.stringify(trimmed)); } catch { /* ignore */ }
+    emit();
+  }
+
+  function clearThread(projectId) {
+    if (!projectId) return;
+    try { localStorage.removeItem(CHAT_PREFIX + projectId); } catch { /* ignore */ }
+    emit();
+  }
+
+  function loadTasks(projectId) {
+    if (!projectId) return [];
+    try {
+      const list = JSON.parse(localStorage.getItem(TASK_PREFIX + projectId) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch { return []; }
+  }
+
+  function saveTasks(projectId, tasks) {
+    if (!projectId) return;
+    try { localStorage.setItem(TASK_PREFIX + projectId, JSON.stringify(tasks)); } catch { /* ignore */ }
+    emit();
+  }
+
+  function parseTaggedAgents(text) {
+    const tags = [];
+    const lower = String(text || '').toLowerCase();
+    if (/@architect\b/.test(lower)) tags.push('architect');
+    if (/@developer\b/.test(lower)) tags.push('developer');
+    if (/@debugger\b/.test(lower)) tags.push('debugger');
+    if (/@tester\b|@reviewer\b/.test(lower)) tags.push('tester');
+    return tags;
+  }
+
+  function selectAgentsForTurn(mode, userText) {
+    const tagged = parseTaggedAgents(userText);
+    if (tagged.length) return tagged;
+    switch (mode) {
+      case 'architect': return ['architect'];
+      case 'developer': return ['developer'];
+      case 'debugger': return ['debugger'];
+      case 'review': return ['tester'];
+      case 'all':
+      case 'autonomous':
+      default:
+        return ['architect', 'developer', 'debugger', 'tester'];
+    }
+  }
+
+  function parseFileProposals(text) {
+    const proposals = [];
+    const re = /```(?:file:([^\n`]+))\n([\s\S]*?)```/g;
+    let match;
+    while ((match = re.exec(String(text || ''))) !== null) {
+      const rawPath = match[1].trim().replace(/\\/g, '/').replace(/^\.?\//, '');
+      if (!rawPath || rawPath.includes('..')) continue;
+      proposals.push({
+        id: 'prop_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        path: rawPath,
+        content: match[2],
+        status: 'pending'
+      });
+    }
+    return proposals;
+  }
+
+  async function buildProjectContext(projectId) {
+    if (!projectId) return 'No active project selected.';
+    const project = window.PDLVault.loadProjects().find((p) => p.id === projectId);
+    const files = await window.PDLVault.listProjectFiles(projectId);
+    const nonDir = files.filter((f) => !f.isDir);
+    const tree = nonDir.map((f) => `- ${f.path} (${f.encoding === 'base64' ? 'binary' : `${(f.content || '').length} chars`})`).join('\n');
+
+    let budget = 14000;
+    const snippets = [];
+    // Prioritize index.html, package.json, main scripts, README
+    const prioritized = [...nonDir].sort((a, b) => {
+      const score = (p) => (/^(index\.html|package\.json|main\.|app\.|src\/)/i.test(p) ? 0 : 1);
+      return score(a.path) - score(b.path);
+    });
+    for (const f of prioritized) {
+      if (f.encoding !== 'utf8') continue;
+      if (budget <= 0) break;
+      const body = (f.content || '').slice(0, Math.min(3500, budget));
+      snippets.push(`### ${f.path}\n\`\`\`\n${window.PDLVault.redactSecrets(body)}\n\`\`\``);
+      budget -= body.length;
+    }
+
+    const tasks = loadTasks(projectId);
+    const taskText = tasks.length
+      ? tasks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.title} (${t.owner || 'team'})`).join('\n')
+      : 'None yet.';
+
+    return [
+      `Project: ${project ? project.name : projectId} (type: ${project ? project.type : 'unknown'})`,
+      `Files (${nonDir.length}):\n${tree || '(empty)'}`,
+      `Tasks:\n${taskText}`,
+      snippets.length ? `File contents:\n${snippets.join('\n\n')}` : ''
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function resolveProviderForAgent(agentId) {
+    const routing = window.PDLProviders.loadAgentRouting();
+    const assigned = routing[agentId] || {};
+    const primary = window.PDLProviders.getProviderState(assigned.provider);
+    if (primary && primary.connected) {
+      return { providerId: primary.id, model: assigned.model || primary.models[0]?.id };
+    }
+    // Fallback to any connected provider
+    const fallbackIds = [...(routing.fallbackOrder || []), ...window.PDLProviders.PROVIDERS.map((p) => p.id)];
+    for (const pid of fallbackIds) {
+      const st = window.PDLProviders.getProviderState(pid);
+      if (st && st.connected) {
+        return { providerId: st.id, model: st.customModel || st.models[0]?.id };
+      }
+    }
+    return null;
+  }
+
+  function getSkillsPromptForAgent(agentId) {
+    if (!window.PDLMarketplace || typeof window.PDLMarketplace.getAgentSkillsPrompt !== 'function') return '';
+    return window.PDLMarketplace.getAgentSkillsPrompt(agentId);
+  }
+
+  async function runTurn({ projectId, mode = 'all', userText, extraContext = '' }) {
+    if (runtime.busy) throw new Error('Agents are already running.');
+    if (!projectId) throw new Error('Select or create a project first.');
+
+    const cleanPrompt = String(userText || '').trim();
+    if (!cleanPrompt) throw new Error('Enter a message.');
+
+    const connectedAny = await window.PDLProviders.getConnectedProviders();
+    if (!connectedAny.length) {
+      throw new Error('No AI provider connected. Connect Gemini, OpenRouter, GitHub Models, Ollama, or DeepSeek in Profile first.');
+    }
+
+    runtime.busy = true;
+    emit();
+
+    const thread = loadThread(projectId);
+    thread.push({
+      id: 'm_' + Date.now().toString(36),
+      role: 'user',
+      author: 'You',
+      text: cleanPrompt,
+      at: Date.now()
+    });
+    saveThread(projectId, thread);
+
+    const sequence = selectAgentsForTurn(mode, cleanPrompt);
+    const maxRounds = mode === 'autonomous' ? 2 : 1;
+
+    try {
+      for (let round = 0; round < maxRounds; round += 1) {
+        for (const agentId of sequence) {
+          const agent = AGENTS.find((a) => a.id === agentId);
+          if (!agent) continue;
+          const target = resolveProviderForAgent(agentId);
+          if (!target) throw new Error(`No connected provider available for ${agent.name}`);
+
+          runtime.agentStatuses[agentId] = 'thinking';
+          emit();
+
+          const projectCtx = await buildProjectContext(projectId);
+          const recentHistory = loadThread(projectId)
+            .slice(-10)
+            .map((m) => `${m.author}: ${m.text}`)
+            .join('\n\n');
+
+          const skillsExtra = getSkillsPromptForAgent(agentId);
+          const system = [
+            agent.systemPrompt,
+            skillsExtra,
+            'Shared Project Context:\n' + projectCtx,
+            extraContext ? 'Additional Context:\n' + extraContext : ''
+          ].filter(Boolean).join('\n\n');
+
+          const roundPrompt = round === 0
+            ? `Recent shared conversation:\n${recentHistory}\n\nRespond as ${agent.name}. Coordinate with the other agents and build directly on their work.`
+            : `Autonomous verification pass #${round + 1}. Review the latest code & conversation:\n${recentHistory}\n\nConfirm if everything is complete or fix any remaining issue.`;
+
+          const reply = await window.PDLProviders.complete({
+            providerId: target.providerId,
+            model: target.model,
+            system,
+            messages: [{ role: 'user', content: roundPrompt }],
+            maxTokens: 2800,
+            temperature: agentId === 'debugger' || agentId === 'tester' ? 0.15 : 0.3
+          });
+
+          const proposals = parseFileProposals(reply.text);
+
+          // In autonomous mode with autoApply enabled, apply file edits directly
+          if (mode === 'autonomous' && runtime.autoApply && proposals.length) {
+            for (const prop of proposals) {
+              await window.PDLVault.writeProjectFile(projectId, prop.path, prop.content, { source: `ai:${agentId}` });
+              prop.status = 'applied';
+              window.PDLVault.logAudit('ai.auto_apply', { projectId, agentId, path: prop.path });
+            }
+            window.dispatchEvent(new CustomEvent('pdl:workspace-reload', { detail: { projectId } }));
+          }
+
+          const updated = loadThread(projectId);
+          updated.push({
+            id: 'm_' + Date.now().toString(36) + '_' + agentId,
+            role: 'agent',
+            agentId,
+            author: agent.name,
+            provider: reply.providerId,
+            model: reply.model,
+            text: reply.text,
+            proposals,
+            at: Date.now()
+          });
+          saveThread(projectId, updated);
+          runtime.agentStatuses[agentId] = 'idle';
+          emit();
+        }
+      }
+    } finally {
+      Object.keys(runtime.agentStatuses).forEach((k) => { runtime.agentStatuses[k] = 'idle'; });
+      runtime.busy = false;
+      emit();
+    }
+  }
+
+  async function applyProposal(projectId, messageId, proposalId) {
+    const thread = loadThread(projectId);
+    const msg = thread.find((m) => m.id === messageId);
+    if (!msg || !Array.isArray(msg.proposals)) return false;
+    const prop = msg.proposals.find((p) => p.id === proposalId);
+    if (!prop || prop.status === 'applied') return false;
+
+    await window.PDLVault.writeProjectFile(projectId, prop.path, prop.content, { source: `ai:${msg.agentId || 'agent'}` });
+    prop.status = 'applied';
+    saveThread(projectId, thread);
+    window.PDLVault.logAudit('ai.approve_diff', { projectId, path: prop.path, agentId: msg.agentId });
+    window.dispatchEvent(new CustomEvent('pdl:workspace-reload', { detail: { projectId } }));
+    return true;
+  }
+
+  function rejectProposal(projectId, messageId, proposalId) {
+    const thread = loadThread(projectId);
+    const msg = thread.find((m) => m.id === messageId);
+    if (!msg || !Array.isArray(msg.proposals)) return false;
+    const prop = msg.proposals.find((p) => p.id === proposalId);
+    if (!prop) return false;
+    prop.status = 'rejected';
+    saveThread(projectId, thread);
+    return true;
+  }
+
+  async function scaffoldProjectFromPrompt(project, promptText) {
+    const target = resolveProviderForAgent('developer') || resolveProviderForAgent('architect');
+    if (!target) throw new Error('Connect an AI provider in Profile first to generate a project from a prompt.');
+
+    const res = await window.PDLProviders.complete({
+      providerId: target.providerId,
+      model: target.model,
+      system:
+        'You are Pocket Developer Lab scaffolding engine. Generate a complete, clean, runnable project matching the requested category and description. Output every file in a fenced block tagged `file:relative/path.ext`. Include a concise README.md.',
+      messages: [{
+        role: 'user',
+        content: `Project name: ${project.name}\nCategory: ${project.type}\nRequirements:\n${promptText}`
+      }],
+      maxTokens: 3200,
+      temperature: 0.25
+    });
+
+    const proposals = parseFileProposals(res.text);
+    if (!proposals.length) {
+      await window.PDLVault.writeProjectFile(project.id, 'README.md', `# ${project.name}\n\n${res.text}`, { source: 'ai:scaffold' });
+      return 1;
+    }
+    for (const p of proposals) {
+      await window.PDLVault.writeProjectFile(project.id, p.path, p.content, { source: 'ai:scaffold' });
+    }
+    window.PDLVault.logAudit('ai.scaffold_project', { projectId: project.id, files: proposals.length });
+    return proposals.length;
+  }
+
+  window.PDLAgents = {
+    AGENTS,
+    MODES,
+    runtime,
+    onUpdate,
+    loadThread,
+    saveThread,
+    clearThread,
+    loadTasks,
+    saveTasks,
+    runTurn,
+    applyProposal,
+    rejectProposal,
+    parseFileProposals,
+    scaffoldProjectFromPrompt
+  };
+})();

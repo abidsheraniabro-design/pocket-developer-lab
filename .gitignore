@@ -11,6 +11,7 @@ dist/
 
 # Generated web assets inside the Android build
 android/app/src/main/assets/www/
+web-src/node_modules/
 
 # OS / editors
 .DS_Store

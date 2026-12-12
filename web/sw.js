@@ -1,10 +1,22 @@
 /* Pocket Developer Lab — offline shell */
-const CACHE = 'pdl-shell-v0.1.0';
+const CACHE = 'pdl-shell-v1.0.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './workspace.css',
+  './vault.js',
+  './providers.js',
+  './agents.js',
+  './github.js',
+  './doctor.js',
+  './apk-builder.js',
+  './devtools.js',
+  './marketplace.js',
+  './ui-studios.js',
   './app.js',
+  './workspace.js',
+  './vendor/editor.bundle.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -33,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // never cache API calls
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

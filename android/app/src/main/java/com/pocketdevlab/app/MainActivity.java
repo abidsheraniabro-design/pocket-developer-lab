@@ -3,14 +3,19 @@ package com.pocketdevlab.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -21,18 +26,33 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * Pocket Developer Lab shell.
  *
  * Serves the bundled PWA from assets over a virtual https origin (app.local) so that
- * localStorage, fetch() and service workers behave exactly like they do on the web,
- * without ever touching the network for app assets.
+ * localStorage, IndexedDB, fetch() and WebCrypto behave cleanly offline, and provides
+ * an Android Keystore-backed encrypted vault, native document export, and HTTPS CORS bridge.
  */
 public class MainActivity extends Activity {
 
@@ -40,9 +60,17 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "app.local";
     private static final String START_URL = "https://" + APP_HOST + "/index.html";
     private static final int REQ_FILE_CHOOSER = 4127;
+    private static final int REQ_EXPORT_FILE = 4128;
+
+    private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
+    private static final String KEY_ALIAS = "pdl_vault_aes_v1";
+    private static final String VAULT_PREFS = "pdl_secure_vault";
+    private static final int GCM_TAG_BITS = 128;
+    private static final int GCM_IV_BYTES = 12;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private byte[] pendingExportBytes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,7 +98,7 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " PocketDevLab/0.1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " PocketDevLab/1.0.0");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             settings.setForceDark(WebSettings.FORCE_DARK_OFF);
@@ -79,6 +107,7 @@ public class MainActivity extends Activity {
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         WebView.setWebContentsDebuggingEnabled(debuggable);
 
+        webView.addJavascriptInterface(new NativeBridge(), "PDLNative");
         webView.setWebViewClient(new LocalAssetClient());
         webView.setWebChromeClient(new ShellChromeClient());
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
@@ -108,6 +137,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (webView != null) {
             webView.stopLoading();
+            webView.removeJavascriptInterface("PDLNative");
             webView.setWebChromeClient(null);
             webView.setWebViewClient(null);
             webView.destroy();
@@ -132,6 +162,258 @@ public class MainActivity extends Activity {
             startActivity(intent);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* ---------------- Keystore AES-256-GCM Vault ---------------- */
+
+    private synchronized SecretKey getOrCreateVaultKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
+        ks.load(null);
+        if (ks.containsAlias(KEY_ALIAS)) {
+            KeyStore.SecretKeyEntry entry = (KeyStore.SecretKeyEntry) ks.getEntry(KEY_ALIAS, null);
+            if (entry != null && entry.getSecretKey() != null) {
+                return entry.getSecretKey();
+            }
+        }
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER);
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build();
+        generator.init(spec);
+        return generator.generateKey();
+    }
+
+    private String encryptSecret(String plaintext) throws Exception {
+        SecretKey key = getOrCreateVaultKey();
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        byte[] iv = cipher.getIV();
+        byte[] encrypted = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+        byte[] combined = new byte[iv.length + encrypted.length];
+        System.arraycopy(iv, 0, combined, 0, iv.length);
+        System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
+        return Base64.encodeToString(combined, Base64.NO_WRAP);
+    }
+
+    private String decryptSecret(String payload) throws Exception {
+        byte[] combined = Base64.decode(payload, Base64.NO_WRAP);
+        if (combined.length <= GCM_IV_BYTES) return "";
+        byte[] iv = new byte[GCM_IV_BYTES];
+        byte[] ciphertext = new byte[combined.length - GCM_IV_BYTES];
+        System.arraycopy(combined, 0, iv, 0, GCM_IV_BYTES);
+        System.arraycopy(combined, GCM_IV_BYTES, ciphertext, 0, ciphertext.length);
+        SecretKey key = getOrCreateVaultKey();
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
+        byte[] plain = cipher.doFinal(ciphertext);
+        return new String(plain, StandardCharsets.UTF_8);
+    }
+
+    private SharedPreferences vaultPrefs() {
+        return getSharedPreferences(VAULT_PREFS, MODE_PRIVATE);
+    }
+
+    /** Native bridge exposed only to the local app.local origin. */
+    private class NativeBridge {
+
+        @JavascriptInterface
+        public boolean isNativeShell() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public String getPlatformInfo() {
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("sdkInt", Build.VERSION.SDK_INT);
+                obj.put("release", Build.VERSION.RELEASE);
+                obj.put("model", Build.MODEL);
+                obj.put("versionName", "1.0.0");
+                obj.put("keystore", "AndroidKeyStore-AES256-GCM");
+                return obj.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveSecret(String name, String value) {
+            if (name == null || name.trim().isEmpty()) return false;
+            try {
+                if (value == null || value.isEmpty()) {
+                    vaultPrefs().edit().remove(name).apply();
+                    return true;
+                }
+                String encrypted = encryptSecret(value);
+                vaultPrefs().edit().putString(name, encrypted).apply();
+                return true;
+            } catch (Exception e) {
+                Log.e(TAG, "Vault save failed for key=" + name, e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getSecret(String name) {
+            if (name == null || name.trim().isEmpty()) return "";
+            String stored = vaultPrefs().getString(name, null);
+            if (stored == null || stored.isEmpty()) return "";
+            try {
+                return decryptSecret(stored);
+            } catch (Exception e) {
+                Log.e(TAG, "Vault decrypt failed for key=" + name, e);
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasSecret(String name) {
+            if (name == null || name.trim().isEmpty()) return false;
+            return vaultPrefs().contains(name);
+        }
+
+        @JavascriptInterface
+        public boolean deleteSecret(String name) {
+            if (name == null || name.trim().isEmpty()) return false;
+            vaultPrefs().edit().remove(name).apply();
+            return true;
+        }
+
+        @JavascriptInterface
+        public String listSecretKeys() {
+            JSONArray arr = new JSONArray();
+            for (String key : vaultPrefs().getAll().keySet()) {
+                arr.put(key);
+            }
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void clearVault() {
+            vaultPrefs().edit().clear().apply();
+        }
+
+        @JavascriptInterface
+        public void setSystemTheme(boolean isDark) {
+            runOnUiThread(() -> {
+                int color = Color.parseColor(isDark ? "#070b10" : "#f3f6fa");
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                if (webView != null) {
+                    webView.setBackgroundColor(color);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean exportFile(String filename, String mimeType, String base64Data) {
+            if (filename == null || base64Data == null) return false;
+            try {
+                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                runOnUiThread(() -> {
+                    pendingExportBytes = bytes;
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(mimeType != null && !mimeType.isEmpty() ? mimeType : "application/octet-stream");
+                    intent.putExtra(Intent.EXTRA_TITLE, filename);
+                    try {
+                        startActivityForResult(intent, REQ_EXPORT_FILE);
+                    } catch (ActivityNotFoundException e) {
+                        pendingExportBytes = null;
+                        Toast.makeText(MainActivity.this, "No document saver available", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                Log.e(TAG, "Export failed", e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String nativeHttp(String urlStr, String method, String headersJson, String body) {
+            JSONObject result = new JSONObject();
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(urlStr);
+                String protocol = url.getProtocol() != null ? url.getProtocol().toLowerCase(Locale.US) : "";
+                String host = url.getHost() != null ? url.getHost().toLowerCase(Locale.US) : "";
+                boolean isLoopback = "localhost".equals(host) || "127.0.0.1".equals(host);
+                if (!"https".equals(protocol) && !("http".equals(protocol) && isLoopback)) {
+                    result.put("ok", false);
+                    result.put("status", 0);
+                    result.put("error", "Only HTTPS (or loopback HTTP for local Ollama) is permitted");
+                    return result.toString();
+                }
+
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod(method != null && !method.isEmpty() ? method.toUpperCase(Locale.US) : "GET");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(45000);
+                conn.setDoInput(true);
+
+                if (headersJson != null && !headersJson.isEmpty()) {
+                    JSONObject hdrs = new JSONObject(headersJson);
+                    Iterator<String> keys = hdrs.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        conn.setRequestProperty(k, hdrs.optString(k, ""));
+                    }
+                }
+
+                if (body != null && !body.isEmpty() && !"GET".equalsIgnoreCase(conn.getRequestMethod()) && !"HEAD".equalsIgnoreCase(conn.getRequestMethod())) {
+                    conn.setDoOutput(true);
+                    byte[] out = body.getBytes(StandardCharsets.UTF_8);
+                    conn.setFixedLengthStreamingMode(out.length);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(out);
+                    }
+                }
+
+                int status = conn.getResponseCode();
+                InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                String respText = "";
+                if (is != null) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = is.read(buf)) != -1) {
+                        baos.write(buf, 0, n);
+                        if (baos.size() > 2 * 1024 * 1024) break;
+                    }
+                    respText = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+                    is.close();
+                }
+
+                JSONObject respHeaders = new JSONObject();
+                for (Map.Entry<String, java.util.List<String>> entry : conn.getHeaderFields().entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                        respHeaders.put(entry.getKey().toLowerCase(Locale.US), String.join(", ", entry.getValue()));
+                    }
+                }
+
+                result.put("ok", status >= 200 && status < 300);
+                result.put("status", status);
+                result.put("body", respText);
+                result.put("headers", respHeaders);
+                return result.toString();
+            } catch (Exception e) {
+                try {
+                    result.put("ok", false);
+                    result.put("status", 0);
+                    result.put("error", e.getMessage() != null ? e.getMessage() : "Request failed");
+                } catch (Exception ignored) {
+                }
+                return result.toString();
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
         }
     }
 
@@ -181,7 +463,6 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                // Keep the page's own dark palette even if the system is in light mode.
                 view.getSettings().setForceDark(WebSettings.FORCE_DARK_OFF);
             }
         }
@@ -208,7 +489,6 @@ public class MainActivity extends Activity {
                     stream
             );
         } catch (IOException first) {
-            // Single-page fallback: extensionless routes resolve to the shell.
             if (!clean.contains(".")) {
                 try {
                     InputStream stream = getAssets().open("www/index.html");
@@ -327,6 +607,23 @@ public class MainActivity extends Activity {
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
+            return;
+        }
+        if (requestCode == REQ_EXPORT_FILE) {
+            byte[] bytes = pendingExportBytes;
+            pendingExportBytes = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && bytes != null) {
+                try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+                    if (os != null) {
+                        os.write(bytes);
+                        os.flush();
+                        Toast.makeText(this, "File saved", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed writing exported file", e);
+                    Toast.makeText(this, "Failed to save file", Toast.LENGTH_SHORT).show();
+                }
+            }
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);

@@ -10,6 +10,7 @@
   <link rel="icon" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./workspace.css" />
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -53,21 +54,26 @@
         <div class="brand-mark" aria-hidden="true"><span>&lt;/&gt;</span></div>
         <div class="brand-text">
           <p class="brand-name">Pocket Developer Lab</p>
-          <p class="brand-sub" id="brandSub">local-first workspace</p>
+          <p class="brand-sub" id="brandSub">local-first AI dev lab</p>
         </div>
       </div>
-      <button class="icon-btn" id="refreshBtn" aria-label="Refresh build status" title="Refresh build status">
-        <svg class="ico"><use href="#i-refresh"/></svg>
-      </button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle light/dark theme">
+          <svg class="ico"><use href="#i-settings"/></svg>
+        </button>
+        <button class="icon-btn" id="refreshBtn" aria-label="Refresh build status" title="Refresh build status">
+          <svg class="ico"><use href="#i-refresh"/></svg>
+        </button>
+      </div>
     </header>
 
     <main id="main">
       <!-- HOME -->
       <section class="view is-active" id="view-home" data-view="home">
         <div class="hero">
-          <p class="eyebrow">Milestone 01</p>
-          <h1>Build from your pocket.</h1>
-          <p class="lede">A real Android build pipeline, running on free infrastructure. The IDE, agents and deployment studio follow in the next phases.</p>
+          <p class="eyebrow">Pocket Lab v1.0</p>
+          <h1>Build software from your pocket.</h1>
+          <p class="lede">Four collaborating AI agents, CodeMirror IDE, GitHub sync, Project Doctor, API &amp; SQL studios, site deployment, and real Gradle Android APK builds.</p>
         </div>
 
         <section class="card pipeline" aria-labelledby="pipelineTitle">
@@ -91,7 +97,7 @@
 
         <div class="stats" id="statsRow">
           <div class="stat"><span class="stat-value" id="statProjects">0</span><span class="stat-label">Projects</span></div>
-          <div class="stat"><span class="stat-value">4</span><span class="stat-label">AI agents</span></div>
+          <div class="stat"><span class="stat-value" id="statProviders">0</span><span class="stat-label">AI ready</span></div>
           <div class="stat"><span class="stat-value" id="statBuilds">—</span><span class="stat-label">CI builds</span></div>
           <div class="stat"><span class="stat-value">Free</span><span class="stat-label">Plan</span></div>
         </div>
@@ -132,9 +138,14 @@
             <p class="eyebrow">Workspace</p>
             <h1>Projects</h1>
           </div>
-          <button class="btn primary sm" data-action="new-project">
-            <svg class="ico"><use href="#i-plus"/></svg> New
-          </button>
+          <div style="display:flex;gap:8px">
+            <button class="btn ghost sm" data-action="github-studio">
+              <svg class="ico"><use href="#i-github"/></svg> Clone
+            </button>
+            <button class="btn primary sm" data-action="new-project">
+              <svg class="ico"><use href="#i-plus"/></svg> New
+            </button>
+          </div>
         </div>
         <div class="search-wrap">
           <svg class="ico search-ico"><use href="#i-folder"/></svg>
@@ -146,17 +157,32 @@
       <!-- AI LAB -->
       <section class="view" id="view-ai" data-view="ai">
         <div class="page-head">
-          <p class="eyebrow">Shared context</p>
-          <h1>AI Lab</h1>
-          <p class="lede">Four specialists, one project memory. Provider setup unlocks in Phase 3.</p>
+          <div>
+            <p class="eyebrow">Shared context</p>
+            <h1>AI Lab</h1>
+          </div>
+          <button class="btn ghost sm" id="aiClearChatBtn">Clear</button>
+        </div>
+
+        <div class="field" style="margin-bottom:12px">
+          <label for="aiProjectSelect">Active Project Context</label>
+          <select id="aiProjectSelect"></select>
         </div>
 
         <div class="chips" id="modeChips" role="tablist" aria-label="Collaboration mode">
           <button class="chip is-active" data-mode="all">All agents</button>
           <button class="chip" data-mode="architect">Architect</button>
           <button class="chip" data-mode="developer">Developer</button>
-          <button class="chip" data-mode="debugger">Debugger</button>
-          <button class="chip" data-mode="review">Review</button>
+          <button class="chip" data-mode="debugger">Debugging</button>
+          <button class="chip" data-mode="review">Code Review</button>
+          <button class="chip" data-mode="autonomous">Autonomous</button>
+        </div>
+
+        <div id="autoBar" class="card small" hidden>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px">
+            <span>Auto-apply AI file edits (without approval prompt)</span>
+            <input type="checkbox" id="aiAutoApplyToggle" style="width:18px;height:18px" />
+          </label>
         </div>
 
         <div class="agents" id="agentList"></div>
@@ -167,17 +193,18 @@
               <p class="eyebrow">Shared conversation</p>
               <h2>Project thread</h2>
             </div>
-            <span class="badge">Phase 3</span>
+            <span class="badge" id="aiConnBadge">0 providers</span>
           </div>
-          <div class="chat-log" id="chatLog">
-            <div class="msg system">
-              <span class="msg-author">System</span>
-              <p>Agent chat activates when at least one provider key is connected. Keys stay on this device and are never sent to our servers — there are none.</p>
-            </div>
+          <div class="term-chips" id="aiTagChips" style="margin-bottom:6px">
+            <button class="chip" data-tag="@architect ">@architect</button>
+            <button class="chip" data-tag="@developer ">@developer</button>
+            <button class="chip" data-tag="@debugger ">@debugger</button>
+            <button class="chip" data-tag="@tester ">@tester</button>
           </div>
+          <div class="chat-log" id="chatLog"></div>
           <div class="composer">
-            <textarea id="chatInput" rows="1" placeholder="Connect a provider to message the agents…" disabled></textarea>
-            <button class="send-btn" id="chatSend" disabled aria-label="Send message">
+            <textarea id="chatInput" rows="2" placeholder="Describe a feature, paste a bug, or @tag an agent…"></textarea>
+            <button class="send-btn" id="chatSend" aria-label="Send message">
               <svg class="ico"><use href="#i-play"/></svg>
             </button>
           </div>
@@ -187,20 +214,22 @@
       <!-- TOOLS -->
       <section class="view" id="view-tools" data-view="tools">
         <div class="page-head">
-          <p class="eyebrow">Toolbox</p>
-          <h1>Tools</h1>
-          <p class="lede">Everything shipped here is real. Tools tagged with a phase arrive in that phase — no fake buttons.</p>
+          <div>
+            <p class="eyebrow">Toolbox</p>
+            <h1>Tools &amp; Studios</h1>
+            <p class="lede">Every tool here runs real logic — code sandboxing, static scans, GitHub Git Data API, SQL, REST, deployment &amp; APK builds.</p>
+          </div>
         </div>
         <div class="tool-grid" id="toolGrid"></div>
         <section class="card small">
           <div class="card-head">
             <div>
               <p class="eyebrow">Hosting</p>
-              <h2>Web app</h2>
+              <h2>Web app (PWA)</h2>
             </div>
             <span class="status ok"><span class="dot"></span><span>live</span></span>
           </div>
-          <p class="muted">The same interface runs as an installable PWA from GitHub Pages.</p>
+          <p class="muted">Runs offline on mobile and desktop via GitHub Pages.</p>
           <a class="btn ghost full" href="https://abidsheraniabro-design.github.io/pocket-developer-lab/" target="_blank" rel="noopener">
             <svg class="ico"><use href="#i-external"/></svg> Open web version
           </a>
@@ -210,46 +239,59 @@
       <!-- PROFILE -->
       <section class="view" id="view-profile" data-view="profile">
         <div class="page-head">
-          <p class="eyebrow">Account</p>
-          <h1>Profile</h1>
+          <div>
+            <p class="eyebrow">Account &amp; Vault</p>
+            <h1>Profile</h1>
+          </div>
+          <button class="btn ghost sm" data-action="plans">Plans</button>
         </div>
 
-        <section class="card profile-card">
-          <div class="avatar">PD</div>
-          <div>
-            <h2>Local developer</h2>
-            <p class="muted">Guest session · no cloud account required</p>
+        <section class="card profile-card" id="profileCard">
+          <div class="avatar" id="profileAvatar">PD</div>
+          <div style="min-width:0;flex:1">
+            <h2 id="profileName">Local developer</h2>
+            <p class="muted" id="profileSub">Offline vault · connect GitHub to sync</p>
           </div>
           <span class="plan-pill">Free</span>
         </section>
 
         <section class="card">
           <div class="card-head">
-            <h2>AI providers</h2>
-            <span class="badge">Phase 3</span>
+            <h2>AI Providers (BYOK)</h2>
+            <span class="badge" id="providerCountBadge">0 connected</span>
           </div>
           <div class="rows" id="providerRows"></div>
-          <p class="fine">BYOK only. Free tiers are labelled as free; paid models are marked as paid. No key ever leaves this device except to its own provider.</p>
+          <p class="fine">Keys stay encrypted on-device (<span id="vaultLabel">Vault</span>) and are never sent anywhere except the provider you connect.</p>
         </section>
 
         <section class="card">
           <div class="card-head">
-            <h2>Connections</h2>
+            <h2>Connections &amp; Security</h2>
           </div>
-          <button class="row" data-action="github">
+          <button class="row" data-action="github-studio">
             <span class="row-icon"><svg class="ico"><use href="#i-github"/></svg></span>
-            <span class="row-text"><strong>GitHub</strong><small>abidsheraniabro-design</small></span>
-            <svg class="ico chev"><use href="#i-external"/></svg>
+            <span class="row-text"><strong>GitHub Account</strong><small id="githubLine">Not connected · tap to sign in with token</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
+          <button class="row" data-action="security">
+            <span class="row-icon"><svg class="ico"><use href="#i-shield"/></svg></span>
+            <span class="row-text"><strong>Security &amp; Audit Log</strong><small id="auditLine">Encrypted vault &amp; activity history</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
           </button>
           <button class="row" data-action="storage">
             <span class="row-icon"><svg class="ico"><use href="#i-database"/></svg></span>
-            <span class="row-text"><strong>Device storage</strong><small id="storageLine">calculating…</small></span>
+            <span class="row-text"><strong>Device Storage</strong><small id="storageLine">calculating…</small></span>
             <svg class="ico chev"><use href="#i-chevron"/></svg>
           </button>
         </section>
 
         <section class="card">
-          <div class="card-head"><h2>App</h2><span class="badge">v0.1.0</span></div>
+          <div class="card-head"><h2>App</h2><span class="badge">v1.0.0</span></div>
+          <button class="row" data-action="toggle-theme">
+            <span class="row-icon"><svg class="ico"><use href="#i-settings"/></svg></span>
+            <span class="row-text"><strong>Appearance</strong><small id="themeLine">Dark theme</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
           <button class="row" data-action="install">
             <span class="row-icon"><svg class="ico"><use href="#i-download"/></svg></span>
             <span class="row-text"><strong>Install on device</strong><small id="installLine">Checking…</small></span>
@@ -262,7 +304,7 @@
           </button>
           <button class="row danger" data-action="clear">
             <span class="row-icon"><svg class="ico"><use href="#i-trash"/></svg></span>
-            <span class="row-text"><strong>Clear local data</strong><small>Projects and settings on this device</small></span>
+            <span class="row-text"><strong>Clear local data</strong><small>Projects, vault keys and settings on this device</small></span>
             <svg class="ico chev"><use href="#i-chevron"/></svg>
           </button>
         </section>
@@ -290,6 +332,8 @@
     </nav>
   </div>
 
+  <div id="workspaceRoot"></div>
+
   <div class="sheet-wrap" id="sheetWrap" hidden>
     <div class="sheet-backdrop" data-close-sheet></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -306,6 +350,17 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./vendor/editor.bundle.js"></script>
+  <script src="./vault.js"></script>
+  <script src="./providers.js"></script>
+  <script src="./agents.js"></script>
+  <script src="./github.js"></script>
+  <script src="./doctor.js"></script>
+  <script src="./apk-builder.js"></script>
+  <script src="./devtools.js"></script>
+  <script src="./marketplace.js"></script>
+  <script src="./ui-studios.js"></script>
   <script src="./app.js"></script>
+  <script src="./workspace.js"></script>
 </body>
 </html>

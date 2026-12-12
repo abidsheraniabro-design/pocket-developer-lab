@@ -1,104 +1,53 @@
-/* Pocket Developer Lab — shell logic (milestone 01) */
+/* Pocket Developer Lab — Main Application Shell */
 (() => {
   'use strict';
 
   const REPO = 'abidsheraniabro-design/pocket-developer-lab';
   const REPO_URL = `https://github.com/${REPO}`;
-  const ACTIONS_URL = `${REPO_URL}/actions`;
-  const RELEASES_URL = `${REPO_URL}/releases/tag/apk-latest`;
-  const PAGES_URL = 'https://abidsheraniabro-design.github.io/pocket-developer-lab/';
-  const PROFILE_URL = 'https://github.com/abidsheraniabro-design';
-
-  const PROJECTS_KEY = 'pdl.projects.v1';
-  const SETTINGS_KEY = 'pdl.settings.v1';
   const RUN_CACHE_KEY = 'pdl.build.run.v1';
-
   const IS_SHELL = /PocketDevLab\//.test(navigator.userAgent);
 
-  const AGENTS = [
-    { id: 'architect', name: 'Architect', icon: 'code', role: 'Architecture, stack choices, task breakdown', provider: 'DeepSeek', model: 'deepseek-chat', tier: 'paid' },
-    { id: 'developer', name: 'Developer', icon: 'terminal', role: 'Writes and edits production code', provider: 'OpenRouter', model: 'auto · free route', tier: 'free' },
-    { id: 'debugger', name: 'Debugger', icon: 'bug', role: 'Runtime errors, security, performance', provider: 'Google', model: 'gemini-2.0-flash', tier: 'free tier' },
-    { id: 'tester', name: 'Tester & Reviewer', icon: 'flask', role: 'Tests, review, requirement checks', provider: 'OpenRouter', model: 'auto · free route', tier: 'free' }
-  ];
-
-  const PROVIDERS = [
-    { id: 'deepseek', name: 'DeepSeek', detail: 'deepseek-chat · 64k context', tier: 'paid', label: 'paid' },
-    { id: 'openrouter', name: 'OpenRouter', detail: 'free + paid model routes', tier: 'free', label: 'free tier' },
-    { id: 'gemini', name: 'Google Gemini', detail: 'gemini-2.0-flash · free tier', tier: 'free', label: 'free tier' },
-    { id: 'ollama', name: 'Ollama', detail: 'local models · no key needed', tier: 'local', label: 'local' }
-  ];
-
   const TOOLS = [
-    { id: 'apk', name: 'APK Builder', sub: 'Signed builds via GitHub Actions', icon: 'cube', phase: 'live' },
-    { id: 'preview', name: 'Preview Studio', sub: 'Live web preview, phone to desktop', icon: 'globe', phase: 'P2' },
-    { id: 'terminal', name: 'Terminal', sub: 'Sandboxed command runner', icon: 'terminal', phase: 'P4' },
-    { id: 'api', name: 'API Studio', sub: 'REST client and collections', icon: 'cloud', phase: 'P5' },
-    { id: 'doctor', name: 'Project Doctor', sub: 'Bugs, security and dependency scan', icon: 'shield', phase: 'P5' },
-    { id: 'database', name: 'Database', sub: 'SQL editor and schema view', icon: 'database', phase: 'P6' },
-    { id: 'git', name: 'Git client', sub: 'Branches, commits and pull requests', icon: 'branch', phase: 'P4' },
-    { id: 'plugins', name: 'Marketplace', sub: 'Plugins, connectors and skills', icon: 'layers', phase: 'P7' }
+    { id: 'apk', name: 'APK Builder', sub: 'Real Gradle APK/AAB via GitHub Actions', icon: 'cube', phase: 'live' },
+    { id: 'preview', name: 'Preview Studio', sub: 'Sandboxed phone/tablet/desktop + console', icon: 'globe', phase: 'live' },
+    { id: 'terminal', name: 'Terminal', sub: 'Sandboxed JS/test runner & workspace CLI', icon: 'terminal', phase: 'live' },
+    { id: 'api', name: 'API Studio', sub: 'REST client, headers, JSON & history', icon: 'cloud', phase: 'live' },
+    { id: 'doctor', name: 'Project Doctor', sub: 'Static + AI bug, secret & asset scan', icon: 'shield', phase: 'live' },
+    { id: 'database', name: 'Database Studio', sub: 'In-browser SQL engine + Supabase REST', icon: 'database', phase: 'live' },
+    { id: 'git', name: 'GitHub Client', sub: 'Clone, branch, diff, push, pull & PRs', icon: 'branch', phase: 'live' },
+    { id: 'deploy', name: 'Website Deploy', sub: 'GitHub Pages, Netlify & Vercel deploy', icon: 'rocket', phase: 'live' },
+    { id: 'plugins', name: 'Marketplace', sub: 'Plugins, connectors, AI skills & publish', icon: 'layers', phase: 'live' }
   ];
 
-  const PROJECT_TYPES = [
-    ['web', 'Website / web app'],
-    ['android', 'Android app'],
-    ['api', 'Backend / REST API'],
-    ['game', 'Game'],
-    ['automation', 'Automation tool'],
-    ['ai', 'AI application'],
-    ['other', 'Something else']
-  ];
-
-  const TYPE_CODE = { web: 'WEB', android: 'APK', api: 'API', game: 'GME', automation: 'AUT', ai: 'AI', other: 'PRJ' };
+  const TYPE_CODE = {
+    web: 'WEB', website: 'SITE', android: 'APK', pwa: 'PWA', api: 'API',
+    python: 'PY', game: 'GME', automation: 'AUT', ai: 'AI', database: 'SQL', fullstack: 'APP', other: 'PRJ'
+  };
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const icon = (id, cls = '') => `<svg class="ico ${cls}"><use href="#i-${id}"/></svg>`;
-  const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const state = {
     view: 'home',
     mode: 'all',
     filter: '',
+    aiProjectId: null,
     installPrompt: null,
     run: null,
     runState: 'loading',
-    runMeta: 'Connecting to GitHub Actions…',
     runCount: null
   };
 
-  /* ---------------- storage ---------------- */
-
-  function loadProjects() {
-    try {
-      const raw = localStorage.getItem(PROJECTS_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function saveProjects(list) {
-    try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(list)); } catch { /* storage full */ }
-  }
-
-  function loadSettings() {
-    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { return {}; }
-  }
-
-  function saveSettings(patch) {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...loadSettings(), ...patch })); } catch { /* ignore */ }
-  }
-
-  let projects = loadProjects();
+  let projects = window.PDLVault.loadProjects();
 
   /* ---------------- toast / sheet ---------------- */
 
   let toastTimer = null;
   function toast(message) {
     const node = $('#toast');
+    if (!node) return;
     node.textContent = message;
     node.hidden = false;
     requestAnimationFrame(() => node.classList.add('show'));
@@ -108,6 +57,7 @@
       setTimeout(() => { node.hidden = true; }, 220);
     }, 2600);
   }
+  window.PDLNotify = toast;
 
   function openSheet(title, html) {
     $('#sheetTitle').textContent = title;
@@ -119,7 +69,7 @@
 
   function closeSheet() {
     const wrap = $('#sheetWrap');
-    if (wrap.hidden) return;
+    if (!wrap || wrap.hidden) return;
     wrap.hidden = true;
     $('#sheetBody').innerHTML = '';
     document.body.style.overflow = '';
@@ -127,10 +77,10 @@
 
   function confirmSheet({ title, message, confirmLabel = 'Confirm', danger = false }, onConfirm) {
     openSheet(title, `
-      <p class="lede">${escapeHtml(message)}</p>
+      <p class="lede">${esc(message)}</p>
       <div class="btn-row">
         <button class="btn ghost" data-close-sheet>Cancel</button>
-        <button class="btn ${danger ? 'ghost' : 'primary'}" id="confirmBtn" ${danger ? 'style="color:#ff9b9b;border-color:rgba(255,115,115,.3)"' : ''}>${escapeHtml(confirmLabel)}</button>
+        <button class="btn ${danger ? 'ghost' : 'primary'}" id="confirmBtn" ${danger ? 'style="color:#ff9b9b;border-color:rgba(255,115,115,.3)"' : ''}>${esc(confirmLabel)}</button>
       </div>
     `);
     $('#confirmBtn').addEventListener('click', () => {
@@ -138,6 +88,8 @@
       onConfirm();
     });
   }
+
+  window.PDLShell = { openSheet, closeSheet, confirmSheet };
 
   /* ---------------- navigation ---------------- */
 
@@ -148,11 +100,13 @@
     $$('.tab').forEach((tab) => tab.classList.toggle('is-active', tab.dataset.nav === name));
     if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     if (location.hash !== `#${name}`) {
-      try { history.replaceState(null, '', `#${name}`); } catch { /* file:// preview */ }
+      try { history.replaceState(null, '', `#${name}`); } catch { /* ignore */ }
     }
+    if (name === 'ai') renderAiLab();
+    if (name === 'profile') renderProfile();
   }
 
-  /* ---------------- renderers ---------------- */
+  /* ---------------- build status ---------------- */
 
   function timeAgo(iso) {
     if (!iso) return 'just now';
@@ -170,6 +124,7 @@
     const meta = $('#pipelineMeta');
     const runLink = $('#pipelineRunLink');
     const statBuilds = $('#statBuilds');
+    if (!status || !meta) return;
 
     status.className = 'status';
     let label = 'checking';
@@ -182,8 +137,8 @@
       status.classList.add('ok');
       meta.innerHTML = 'No builds yet. Push to <strong>main</strong> or open Actions and run the APK workflow.';
     } else if (state.runState === 'error') {
-      label = 'unknown';
-      meta.textContent = 'GitHub API unreachable. Open Actions to check the pipeline directly.';
+      label = 'offline';
+      meta.textContent = 'GitHub API unreachable right now. Open Actions to check the pipeline directly.';
     } else if (run) {
       const inProgress = run.status === 'in_progress' || run.status === 'queued' || run.status === 'waiting';
       if (inProgress) {
@@ -201,12 +156,16 @@
       const detail = inProgress
         ? `Build #${run.run_number} is ${label} on ${run.head_branch || 'main'}…`
         : `Build #${run.run_number} ${label} · ${timeAgo(run.updated_at)}`;
-      meta.innerHTML = `${escapeHtml(detail)}<br>Workflow: ${escapeHtml(run.name || 'Android APK')}`;
-      if (run.html_url) runLink.href = run.html_url;
+      meta.innerHTML = `${esc(detail)}<br>Workflow: ${esc(run.name || 'Android APK')}`;
+      if (run.html_url && runLink) runLink.href = run.html_url;
     }
 
-    status.innerHTML = `<span class="dot"></span><span>${escapeHtml(label)}</span>`;
+    status.innerHTML = `<span class="dot"></span><span>${escapeBadge(label)}</span>`;
     if (statBuilds) statBuilds.textContent = state.runCount == null ? '—' : String(state.runCount);
+  }
+
+  function escapeBadge(s) {
+    return esc(s);
   }
 
   async function fetchBuild(force = false) {
@@ -228,13 +187,11 @@
     state.runState = 'loading';
     renderBuild();
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=1`, {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/android.yml/runs?per_page=1`, {
         headers: { Accept: 'application/vnd.github+json' }
       });
       if (res.status === 404) {
-        state.run = null;
-        state.runCount = 0;
-        state.runState = 'none';
+        state.run = null; state.runCount = 0; state.runState = 'none';
       } else if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       } else {
@@ -252,14 +209,17 @@
     renderBuild();
   }
 
+  /* ---------------- projects ---------------- */
+
   function projectRow(project) {
     const code = TYPE_CODE[project.type] || 'PRJ';
+    const ghTag = project.github ? ` · ${project.github.owner}/${project.github.repo}` : '';
     return `
-      <button class="project" data-project="${escapeHtml(project.id)}">
+      <button class="project" data-project="${esc(project.id)}">
         <span class="project-icon">${code}</span>
         <span class="project-main">
-          <span class="project-name">${escapeHtml(project.name)}</span>
-          <span class="project-meta">${escapeHtml(project.type)} · edited ${timeAgo(project.updatedAt)}</span>
+          <span class="project-name">${esc(project.name)}</span>
+          <span class="project-meta">${escapeBadge(project.type)}${esc(ghTag)} · ${timeAgo(project.updatedAt)}</span>
         </span>
         ${icon('chevron', 'project-chev')}
       </button>`;
@@ -269,197 +229,269 @@
     return `
       <div class="empty">
         <div class="empty-icon">${icon(iconId)}</div>
-        <h3>${escapeHtml(title)}</h3>
-        <p>${escapeHtml(body)}</p>
-        ${action ? `<button class="btn primary sm" data-action="${escapeHtml(action)}">${icon('plus')} ${escapeHtml(actionLabel)}</button>` : ''}
+        <h3>${esc(title)}</h3>
+        <p>${esc(body)}</p>
+        ${action ? `<button class="btn primary sm" data-action="${esc(action)}">${icon('plus')} ${esc(actionLabel)}</button>` : ''}
       </div>`;
   }
 
   function renderProjects() {
+    projects = window.PDLVault.loadProjects();
     const recent = [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
     const recentList = $('#recentList');
-    recentList.innerHTML = recent.length
-      ? recent.slice(0, 3).map(projectRow).join('')
-      : emptyState({
-          title: 'No projects yet',
-          body: 'Create a project to give the agents a shared workspace.',
-          action: 'new-project',
-          actionLabel: 'New project'
-        });
+    if (recentList) {
+      recentList.innerHTML = recent.length
+        ? recent.slice(0, 3).map(projectRow).join('')
+        : emptyState({
+            title: 'No projects yet',
+            body: 'Create a project from a template, AI prompt, ZIP, or GitHub repo.',
+            action: 'new-project',
+            actionLabel: 'New project'
+          });
+    }
 
     const filtered = recent.filter((p) => p.name.toLowerCase().includes(state.filter.toLowerCase()));
-    $('#projectList').innerHTML = filtered.length
-      ? filtered.map(projectRow).join('')
-      : emptyState({
-          title: state.filter ? 'Nothing matches' : 'Start your first project',
-          body: state.filter ? 'Try a different name.' : 'Projects hold your files, tasks and agent memory in later phases.',
-          action: state.filter ? null : 'new-project',
-          actionLabel: 'New project'
-        });
+    const projList = $('#projectList');
+    if (projList) {
+      projList.innerHTML = filtered.length
+        ? filtered.map(projectRow).join('')
+        : emptyState({
+            title: state.filter ? 'Nothing matches' : 'Start your first project',
+            body: state.filter ? 'Try a different name.' : 'Projects store files in IndexedDB and sync to GitHub.',
+            action: state.filter ? null : 'new-project',
+            actionLabel: 'New project'
+          });
+    }
 
-    $('#statProjects').textContent = String(projects.length);
+    const statProj = $('#statProjects');
+    if (statProj) statProj.textContent = String(projects.length);
+
+    if (!state.aiProjectId || !projects.some((p) => p.id === state.aiProjectId)) {
+      const last = window.PDLVault.loadSettings().lastProject;
+      state.aiProjectId = (last && projects.some((p) => p.id === last)) ? last : (projects[0]?.id || null);
+    }
   }
+
+  /* ---------------- tools ---------------- */
 
   function renderTools() {
     $('#toolGrid').innerHTML = TOOLS.map((tool) => `
-      <button class="tool ${tool.phase === 'live' ? 'ready' : 'soon'}" data-tool="${tool.id}">
-        <span class="tool-phase">${tool.phase === 'live' ? 'live' : tool.phase}</span>
+      <button class="tool ready" data-tool="${tool.id}">
+        <span class="tool-phase">${esc(tool.phase)}</span>
         <span class="tool-icon">${icon(tool.icon)}</span>
-        <span class="tool-name">${escapeHtml(tool.name)}</span>
-        <span class="tool-sub">${escapeHtml(tool.sub)}</span>
+        <span class="tool-name">${esc(tool.name)}</span>
+        <span class="tool-sub">${esc(tool.sub)}</span>
       </button>`).join('');
   }
 
-  function renderAgents() {
-    $('#agentList').innerHTML = AGENTS.map((agent) => `
-      <button class="agent" data-agent="${agent.id}">
-        <span class="agent-top">
-          <span class="agent-icon">${icon(agent.icon)}</span>
-          <span class="agent-dot setup"></span>
-        </span>
-        <span class="agent-name">${escapeHtml(agent.name)}</span>
-        <span class="agent-model">${escapeHtml(agent.provider)} · ${escapeHtml(agent.model)}</span>
-        <span class="agent-role">${escapeHtml(agent.role)}</span>
-      </button>`).join('');
+  /* ---------------- AI Lab ---------------- */
+
+  async function renderAiLab() {
+    const sel = $('#aiProjectSelect');
+    if (sel) {
+      if (!projects.length) {
+        sel.innerHTML = '<option value="">No projects — create one first</option>';
+      } else {
+        sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}" ${p.id === state.aiProjectId ? 'selected' : ''}>${esc(p.name)} (${esc(p.type)})</option>`).join('');
+      }
+    }
+
+    const connected = await window.PDLProviders.getConnectedProviders();
+    const badge = $('#aiConnBadge');
+    if (badge) badge.textContent = `${connected.length} connected`;
+    const statProv = $('#statProviders');
+    if (statProv) statProv.textContent = String(connected.length);
+
+    const routing = window.PDLProviders.loadAgentRouting();
+    const statuses = window.PDLAgents.runtime.agentStatuses;
+
+    $('#agentList').innerHTML = window.PDLAgents.AGENTS.map((agent) => {
+      const assign = routing[agent.id] || {};
+      const pState = window.PDLProviders.getProviderState(assign.provider);
+      const isThinking = statuses[agent.id] === 'thinking';
+      const isReady = pState && pState.connected;
+      const dotClass = isThinking ? 'thinking' : isReady ? 'ready' : 'setup';
+      return `
+        <button class="agent" data-agent="${agent.id}">
+          <span class="agent-top">
+            <span class="agent-icon">${icon(agent.icon)}</span>
+            <span class="agent-dot ${dotClass}"></span>
+          </span>
+          <span class="agent-name">${esc(agent.name)}</span>
+          <span class="agent-model">${esc(pState ? pState.name : assign.provider)} · ${esc(assign.model || '')}</span>
+          <span class="agent-role">${esc(isThinking ? 'Working on project…' : agent.role)}</span>
+        </button>`;
+    }).join('');
+
+    const autoBar = $('#autoBar');
+    if (autoBar) autoBar.hidden = state.mode !== 'autonomous';
+    const autoChk = $('#aiAutoApplyToggle');
+    if (autoChk) autoChk.checked = !!window.PDLAgents.runtime.autoApply;
+
+    await renderChatThread();
   }
 
-  function renderProviders() {
-    $('#providerRows').innerHTML = PROVIDERS.map((p) => `
-      <button class="row" data-provider="${p.id}">
-        <span class="row-icon">${icon('key')}</span>
-        <span class="row-text">
-          <strong>${escapeHtml(p.name)}</strong>
-          <small>${escapeHtml(p.detail)}</small>
-        </span>
-        <span class="provider-status ${p.tier === 'paid' ? 'paid' : p.tier === 'free' ? 'free' : ''}">${escapeHtml(p.label)}</span>
-      </button>`).join('');
+  async function renderChatThread() {
+    const log = $('#chatLog');
+    if (!log) return;
+    const pid = state.aiProjectId;
+    if (!pid) {
+      log.innerHTML = `
+        <div class="msg system">
+          <span class="msg-author">System</span>
+          <p>Create or select a project so the four AI agents share its files, diffs, and history.</p>
+        </div>`;
+      return;
+    }
+
+    const thread = window.PDLAgents.loadThread(pid);
+    if (!thread.length) {
+      log.innerHTML = `
+        <div class="msg system">
+          <span class="msg-author">Shared Project Memory</span>
+          <p>All four agents (Architect, Developer, Debugger, Tester) can read this project's files. Connect at least one free or BYOK provider in Profile, then send a prompt.</p>
+        </div>`;
+      return;
+    }
+
+    const files = await window.PDLVault.listProjectFiles(pid);
+    const byPath = new Map(files.filter((f) => !f.isDir).map((f) => [f.path, f]));
+
+    log.innerHTML = thread.map((m) => {
+      if (m.role === 'user') {
+        return `<div class="msg user"><span class="msg-author">You</span><div>${esc(m.text)}</div></div>`;
+      }
+      const cleanBody = esc(m.text.replace(/```file:[^\n`]+\n[\s\S]*?```/g, '').trim());
+      const proposalsHtml = (m.proposals || []).map((prop) => {
+        const cur = byPath.get(prop.path);
+        const before = cur && cur.encoding === 'utf8' ? cur.content : '';
+        const statusLabel = prop.status === 'applied' ? 'APPLIED' : prop.status === 'rejected' ? 'REJECTED' : (cur ? 'MODIFIED' : 'NEW FILE');
+        return `
+          <div class="diff-card">
+            <div class="diff-head">
+              <span>${esc(prop.path)}</span>
+              <span>${statusLabel}</span>
+            </div>
+            ${window.PDLVault.renderDiffHtml(before, prop.content, { maxLines: 70 })}
+            ${prop.status === 'pending' ? `
+              <div class="btn-row" style="padding:8px">
+                <button class="btn primary sm" data-prop-apply="${esc(m.id)}::${esc(prop.id)}">Approve &amp; Apply</button>
+                <button class="btn ghost sm" data-prop-reject="${esc(m.id)}::${esc(prop.id)}">Reject</button>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+
+      return `
+        <div class="msg agent">
+          <span class="msg-author">${esc(m.author)} · ${esc(m.provider || '')}/${esc(m.model || '')}</span>
+          ${cleanBody ? `<div style="white-space:pre-wrap">${cleanBody}</div>` : ''}
+          ${proposalsHtml}
+        </div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
   }
 
-  /* ---------------- sheets ---------------- */
+  function openAgentAssignSheet(agentId) {
+    const agent = window.PDLAgents.AGENTS.find((a) => a.id === agentId);
+    if (!agent) return;
+    const routing = window.PDLProviders.loadAgentRouting();
+    const cur = routing[agentId] || { provider: 'gemini', model: 'gemini-2.5-flash' };
 
-  function openNewProject() {
-    const options = PROJECT_TYPES.map(([value, label]) => `<option value="${value}">${escapeHtml(label)}</option>`).join('');
-    openSheet('New project', `
-      <form id="newProjectForm">
-        <div class="field">
-          <label for="npName">Project name</label>
-          <input id="npName" name="name" maxlength="60" placeholder="e.g. Habit tracker" required autocomplete="off" />
-        </div>
-        <div class="field">
-          <label for="npType">Type</label>
-          <select id="npType" name="type">${options}</select>
-          <p class="hint">Scaffolding and workspaces unlock in Phase 2.</p>
-        </div>
-        <div class="btn-row">
-          <button type="button" class="btn ghost" data-close-sheet>Cancel</button>
-          <button type="submit" class="btn primary">${icon('plus')} Create</button>
-        </div>
-      </form>
-    `);
-    const form = $('#newProjectForm');
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const data = new FormData(form);
-      const name = String(data.get('name') || '').trim();
-      if (!name) return;
-      const project = {
-        id: `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-        name,
-        type: String(data.get('type') || 'other'),
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        status: 'draft'
-      };
-      projects.unshift(project);
-      saveProjects(projects);
-      renderProjects();
-      closeSheet();
-      toast(`“${name}” created locally`);
-    });
-    setTimeout(() => $('#npName')?.focus(), 120);
-  }
+    const provOpts = window.PDLProviders.PROVIDERS.map((p) => {
+      const st = window.PDLProviders.getProviderState(p.id);
+      return `<option value="${esc(p.id)}" ${p.id === cur.provider ? 'selected' : ''}>${esc(p.name)} (${st.connected ? 'connected' : p.tierLabel})</option>`;
+    }).join('');
 
-  function openProject(id) {
-    const project = projects.find((p) => p.id === id);
-    if (!project) return;
-    const typeLabel = (PROJECT_TYPES.find(([v]) => v === project.type) || [project.type, project.type])[1];
-    openSheet(project.name, `
-      <div class="kv"><span>Type</span><span>${escapeHtml(typeLabel)}</span></div>
-      <div class="kv"><span>Status</span><span>draft · local only</span></div>
-      <div class="kv"><span>Created</span><span>${new Date(project.createdAt).toLocaleDateString()}</span></div>
-      <div class="kv"><span>Workspace</span><span>projects/${escapeHtml(project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled')}</span></div>
-      <div class="sheet-note">The editor, file tree and agent memory for this project arrive in Phase 2–3. Nothing here is simulated in the meantime.</div>
-      <div class="btn-row" style="margin-top:14px">
-        <button class="btn ghost" data-open-ai>${icon('agents')} Open AI Lab</button>
-        <button class="btn ghost" data-delete-project="${escapeHtml(project.id)}" style="color:#ff9b9b">${icon('trash')} Delete</button>
+    openSheet(agent.name, `
+      <p class="lede">${esc(agent.role)}.</p>
+      <div class="field"><label for="agProv">Assigned Provider</label><select id="agProv">${provOpts}</select></div>
+      <div class="field"><label for="agModel">Model ID</label><input id="agModel" value="${esc(cur.model)}" /></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="agCfgProv">Configure Provider Key</button>
+        <button class="btn primary" id="agSave">Save Routing</button>
       </div>
     `);
-    $('[data-open-ai]')?.addEventListener('click', () => {
+
+    $('#agProv').addEventListener('change', () => {
+      const p = window.PDLProviders.getProviderState($('#agProv').value);
+      if (p) $('#agModel').value = p.customModel || p.models[0]?.id || '';
+    });
+    $('#agCfgProv').addEventListener('click', () => {
+      const pid = $('#agProv').value;
       closeSheet();
-      setView('ai');
+      window.PDLStudios.openProviderSheet(pid);
     });
-    $('[data-delete-project]')?.addEventListener('click', () => {
-      confirmSheet({
-        title: 'Delete project?',
-        message: `“${project.name}” will be removed from this device. This cannot be undone.`,
-        confirmLabel: 'Delete',
-        danger: true
-      }, () => {
-        projects = projects.filter((p) => p.id !== project.id);
-        saveProjects(projects);
-        renderProjects();
-        toast('Project deleted');
-      });
+    $('#agSave').addEventListener('click', () => {
+      routing[agentId] = { provider: $('#agProv').value, model: $('#agModel').value.trim() };
+      window.PDLProviders.saveAgentRouting(routing);
+      closeSheet();
+      renderAiLab();
+      toast(`${agent.short} routing updated`);
     });
   }
 
-  function openApkSheet() {
-    const statusText = state.run
-      ? `Build #${state.run.run_number} · ${state.run.status === 'completed' ? (state.run.conclusion || 'completed') : state.run.status}`
-      : 'No build recorded yet';
-    openSheet('APK Builder', `
-      <p class="lede">Every build is a real Gradle compile on GitHub Actions, signed with a project keystore stored as an Actions secret.</p>
-      <div class="kv"><span>Pipeline</span><span>${escapeHtml(statusText)}</span></div>
-      <div class="kv"><span>Artifact</span><span>pocket-dev-lab-release.apk</span></div>
-      <div class="kv"><span>Min Android</span><span>7.0 · API 24</span></div>
-      <div class="kv"><span>Target</span><span>Android 14 · API 34</span></div>
-      <div class="btn-row" style="margin-top:14px">
-        <a class="btn primary" href="${RELEASES_URL}" target="_blank" rel="noopener">${icon('download')} Download APK</a>
-        <a class="btn ghost" href="${ACTIONS_URL}" target="_blank" rel="noopener">${icon('play')} Run workflow</a>
-      </div>
-      <p class="fine">Install tip: open the downloaded APK and allow installs from your browser or Files app. Updates install over the previous version because the signing key stays the same.</p>
-    `);
+  /* ---------------- Profile ---------------- */
+
+  async function renderProfile() {
+    const connected = await window.PDLProviders.getConnectedProviders();
+    const countBadge = $('#providerCountBadge');
+    if (countBadge) countBadge.textContent = `${connected.length} connected`;
+    const statProv = $('#statProviders');
+    if (statProv) statProv.textContent = String(connected.length);
+
+    $('#providerRows').innerHTML = window.PDLProviders.PROVIDERS.map((p) => {
+      const st = window.PDLProviders.getProviderState(p.id);
+      const pillClass = st.connected ? 'free' : p.tier === 'paid' ? 'paid' : 'free';
+      const pillText = st.connected ? 'connected' : p.tierLabel;
+      return `
+        <button class="row" data-provider="${esc(p.id)}">
+          <span class="row-icon">${icon('key')}</span>
+          <span class="row-text">
+            <strong>${esc(p.name)}</strong>
+            <small>${esc(st.customModel || p.models[0]?.id || '')} · ${esc(p.tierLabel)}</small>
+          </span>
+          <span class="provider-status ${pillClass}">${esc(pillText)}</span>
+        </button>`;
+    }).join('');
+
+    const ghUser = window.PDLGitHub.getCachedUser();
+    const ghLine = $('#githubLine');
+    const pName = $('#profileName');
+    const pSub = $('#profileSub');
+    const pAv = $('#profileAvatar');
+    if (ghUser) {
+      if (ghLine) ghLine.textContent = `Connected as @${ghUser.login}`;
+      if (pName) pName.textContent = ghUser.name || ghUser.login;
+      if (pSub) pSub.textContent = `@${ghUser.login} · GitHub synced`;
+      if (pAv) pAv.textContent = (ghUser.login || 'GH').slice(0, 2).toUpperCase();
+    } else {
+      if (ghLine) ghLine.textContent = 'Not connected · tap to sign in with token';
+      if (pName) pName.textContent = 'Local developer';
+      if (pSub) pSub.textContent = 'Offline vault · connect GitHub to sync';
+      if (pAv) pAv.textContent = 'PD';
+    }
+
+    const vLabel = $('#vaultLabel');
+    if (vLabel) vLabel.textContent = window.PDLVault.vaultBackendLabel();
+
+    const themeLine = $('#themeLine');
+    if (themeLine) themeLine.textContent = window.PDLVault.getTheme() === 'light' ? 'Light theme' : 'Dark theme';
   }
 
-  function openPhaseSheet(title, phase, body) {
-    openSheet(title, `
-      <p class="lede">${escapeHtml(body)}</p>
-      <div class="kv"><span>Status</span><span>planned · ${escapeHtml(phase)}</span></div>
-      <div class="sheet-note">This shell refuses to ship a fake version of this tool. The button will stay labelled until the real implementation lands.</div>
-      <a class="btn ghost full" href="${REPO_URL}#roadmap" target="_blank" rel="noopener">${icon('external')} Read the roadmap</a>
-    `);
-  }
+  /* ---------------- storage / install / clear ---------------- */
 
   function openStorageSheet() {
-    openSheet('Device storage', `
-      <p class="lede">Projects and settings live in this app's WebView storage. Nothing is uploaded.</p>
+    openSheet('Device Storage', `
+      <p class="lede">Projects, file history, and encrypted secrets live locally on this device.</p>
       <div class="kv"><span>Projects</span><span>${projects.length}</span></div>
+      <div class="kv"><span>Vault Backend</span><span>${esc(window.PDLVault.vaultBackendLabel())}</span></div>
       <div class="kv"><span>Local data</span><span id="sheetStorage">measuring…</span></div>
       <div class="kv"><span>Quota</span><span id="sheetQuota">measuring…</span></div>
-      <p class="fine">Clearing data removes all local projects. Export arrives with the real workspace.</p>
     `);
-    const estimate = navigator.storage?.estimate?.();
-    if (estimate) {
-      estimate.then(({ usage = 0, quota = 0 }) => {
-        const usedEl = $('#sheetStorage');
-        const quotaEl = $('#sheetQuota');
-        if (usedEl) usedEl.textContent = formatBytes(usage);
-        if (quotaEl) quotaEl.textContent = quota ? formatBytes(quota) : 'unavailable';
-      }).catch(() => {});
-    } else {
-      const usedEl = $('#sheetStorage');
-      if (usedEl) usedEl.textContent = 'unavailable';
-    }
+    navigator.storage?.estimate?.().then(({ usage = 0, quota = 0 }) => {
+      if ($('#sheetStorage')) $('#sheetStorage').textContent = formatBytes(usage);
+      if ($('#sheetQuota')) $('#sheetQuota').textContent = quota ? formatBytes(quota) : 'unavailable';
+    }).catch(() => {});
   }
 
   function formatBytes(bytes) {
@@ -480,92 +512,90 @@
     }
   }
 
-  function openExternal(url) {
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  }
-
-  /* ---------------- actions ---------------- */
-
-  function handleAction(action) {
-    switch (action) {
-      case 'new-project':
-        openNewProject();
-        break;
-      case 'build-apk':
-        openApkSheet();
-        break;
-      case 'preview':
-        openPhaseSheet('Preview Studio', 'Phase 2', 'Responsive live preview for HTML, CSS and JS projects, with device frames and console output.');
-        break;
-      case 'github':
-        openExternal(PROFILE_URL);
-        break;
-      case 'repo':
-        openExternal(REPO_URL);
-        break;
-      case 'storage':
-        openStorageSheet();
-        break;
-      case 'install':
-        if (state.installPrompt) {
-          state.installPrompt.prompt();
-          state.installPrompt.userChoice.finally(() => {
-            state.installPrompt = null;
-            updateInstallLine();
-          });
-        } else {
-          toast('This build is already installed as an Android app');
-        }
-        break;
-      case 'clear':
-        confirmSheet({
-          title: 'Clear local data?',
-          message: 'All locally created projects and settings will be deleted from this device.',
-          confirmLabel: 'Clear everything',
-          danger: true
-        }, clearLocalData);
-        break;
-      default:
-        break;
-    }
-  }
-
-  async function clearLocalData() {
-    try {
-      localStorage.removeItem(PROJECTS_KEY);
-      localStorage.removeItem(SETTINGS_KEY);
-      sessionStorage.clear();
-    } catch { /* ignore */ }
-    try {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
-      }
-    } catch { /* ignore */ }
-    projects = [];
-    renderProjects();
-    toast('Local data cleared');
-    setTimeout(() => location.reload(), 700);
-  }
-
   function updateInstallLine() {
     const line = $('#installLine');
     if (!line) return;
     const standalone = IS_SHELL || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (standalone) line.textContent = 'Installed as Android app';
     else if (state.installPrompt) line.textContent = 'Add Pocket Developer Lab to home screen';
-    else line.textContent = 'Open the web version to install the PWA';
+    else line.textContent = 'Open in Chrome/Edge or download the APK';
   }
 
-  /* ---------------- events ---------------- */
+  function openLastWorkspace() {
+    const last = window.PDLVault.loadSettings().lastProject;
+    if (last && projects.some((p) => p.id === last)) {
+      window.PDLWorkspace?.open(last);
+      return;
+    }
+    if (projects[0]) {
+      window.PDLWorkspace?.open(projects[0].id);
+      return;
+    }
+    toast('Create a project first');
+  }
 
-  document.addEventListener('click', (event) => {
+  async function clearLocalData() {
+    await window.PDLVault.clearSecrets();
+    window.PDLVault.clearAuditLog();
+    try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+    try { indexedDB.deleteDatabase('pdl-fs-v1'); } catch { /* ignore */ }
+    try { indexedDB.deleteDatabase('pdl-history-v1'); } catch { /* ignore */ }
+    try { indexedDB.deleteDatabase('pdl-vault-v1'); } catch { /* ignore */ }
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch { /* ignore */ }
+    toast('All local data & vault cleared');
+    setTimeout(() => location.reload(), 650);
+  }
+
+  /* ---------------- actions & events ---------------- */
+
+  function handleAction(action) {
+    switch (action) {
+      case 'new-project': window.PDLStudios.openProjectWizard(); break;
+      case 'build-apk': window.PDLStudios.openApkStudio(state.aiProjectId); break;
+      case 'preview': openLastWorkspace(); break;
+      case 'github-studio': window.PDLStudios.openGitHubStudio(state.aiProjectId); break;
+      case 'security': window.PDLStudios.openSecurityAuditSheet(); break;
+      case 'plans': window.PDLStudios.openPlansSheet(); break;
+      case 'storage': openStorageSheet(); break;
+      case 'toggle-theme': {
+        const next = window.PDLVault.getTheme() === 'light' ? 'dark' : 'light';
+        window.PDLVault.setTheme(next);
+        renderProfile();
+        toast(`Switched to ${next} theme`);
+        break;
+      }
+      case 'repo': {
+        const a = document.createElement('a');
+        a.href = REPO_URL; a.target = '_blank'; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); a.remove();
+        break;
+      }
+      case 'install':
+        if (state.installPrompt) {
+          state.installPrompt.prompt();
+          state.installPrompt.userChoice.finally(() => { state.installPrompt = null; updateInstallLine(); });
+        } else {
+          toast('Already installed or use APK download on Home');
+        }
+        break;
+      case 'clear':
+        confirmSheet({
+          title: 'Clear all local data?',
+          message: 'All projects, file history, encrypted API keys, and settings on this device will be permanently erased.',
+          confirmLabel: 'Clear everything',
+          danger: true
+        }, clearLocalData);
+        break;
+      default: break;
+    }
+  }
+
+  document.addEventListener('click', async (event) => {
     const close = event.target.closest('[data-close-sheet]');
     if (close) { closeSheet(); return; }
 
@@ -576,75 +606,113 @@
     if (action) { handleAction(action.dataset.action); return; }
 
     const project = event.target.closest('[data-project]');
-    if (project) { openProject(project.dataset.project); return; }
+    if (project) { window.PDLWorkspace?.open(project.dataset.project); return; }
 
     const tool = event.target.closest('[data-tool]');
     if (tool) {
-      const meta = TOOLS.find((t) => t.id === tool.dataset.tool);
-      if (!meta) return;
-      if (meta.id === 'apk') openApkSheet();
-      else if (meta.id === 'preview') openPhaseSheet(meta.name, 'Phase 2', 'Responsive live preview for web projects, with device frames, console logs and reload.');
-      else if (meta.id === 'terminal') openPhaseSheet(meta.name, 'Phase 4', 'A sandboxed command runner for builds and tests. Android cannot provide an unrestricted desktop shell, so commands run in an isolated environment.');
-      else if (meta.id === 'api') openPhaseSheet(meta.name, 'Phase 5', 'Send real HTTP requests, save collections and inspect JSON responses.');
-      else if (meta.id === 'doctor') openPhaseSheet(meta.name, 'Phase 5', 'Scan a project for errors, insecure patterns, missing dependencies and performance traps.');
-      else if (meta.id === 'database') openPhaseSheet(meta.name, 'Phase 6', 'SQL editor, schema explorer and PostgreSQL/MySQL connectors through secure backends.');
-      else if (meta.id === 'git') openPhaseSheet(meta.name, 'Phase 4', 'Clone, branch, commit and open pull requests against your own repositories.');
-      else openPhaseSheet(meta.name, 'Phase 7', 'Install vetted plugins, connectors and skills with explicit permissions.');
+      const id = tool.dataset.tool;
+      if (id === 'apk') window.PDLStudios.openApkStudio(state.aiProjectId);
+      else if (id === 'preview') openLastWorkspace();
+      else if (id === 'terminal') window.PDLStudios.openTerminalStudio(state.aiProjectId);
+      else if (id === 'api') window.PDLStudios.openApiStudio();
+      else if (id === 'doctor') window.PDLStudios.openDoctorStudio(state.aiProjectId);
+      else if (id === 'database') window.PDLStudios.openDatabaseStudio();
+      else if (id === 'git') window.PDLStudios.openGitHubStudio(state.aiProjectId);
+      else if (id === 'deploy') window.PDLStudios.openDeployStudio(state.aiProjectId);
+      else if (id === 'plugins') window.PDLStudios.openMarketplaceStudio('plugins');
       return;
     }
 
     const agent = event.target.closest('[data-agent]');
-    if (agent) {
-      const meta = AGENTS.find((a) => a.id === agent.dataset.agent);
-      if (!meta) return;
-      openSheet(meta.name, `
-        <p class="lede">${escapeHtml(meta.role)}.</p>
-        <div class="kv"><span>Provider</span><span>${escapeHtml(meta.provider)}</span></div>
-        <div class="kv"><span>Model</span><span>${escapeHtml(meta.model)}</span></div>
-        <div class="kv"><span>Tier</span><span>${escapeHtml(meta.tier)}</span></div>
-        <div class="kv"><span>Status</span><span>awaiting provider key</span></div>
-        <div class="sheet-note">Provider keys and the shared project thread land in Phase 3. This agent will use the model you assign here, with fallback to another free route if one is configured.</div>
-        <button class="btn ghost full" data-go-providers>${icon('key')} Review providers</button>
-      `);
-      $('[data-go-providers]')?.addEventListener('click', () => {
-        closeSheet();
-        setView('profile');
-      });
+    if (agent) { openAgentAssignSheet(agent.dataset.agent); return; }
+
+    const provider = event.target.closest('[data-provider]');
+    if (provider) { window.PDLStudios.openProviderSheet(provider.dataset.provider); return; }
+
+    const tagBtn = event.target.closest('[data-tag]');
+    if (tagBtn) {
+      const inp = $('#chatInput');
+      if (inp) { inp.value = tagBtn.dataset.tag + inp.value; inp.focus(); }
       return;
     }
 
-    const provider = event.target.closest('[data-provider]');
-    if (provider) {
-      const meta = PROVIDERS.find((p) => p.id === provider.dataset.provider);
-      if (!meta) return;
-      openSheet(meta.name, `
-        <p class="lede">${escapeHtml(meta.detail)}</p>
-        <div class="kv"><span>Billing</span><span>${escapeHtml(meta.label)}</span></div>
-        <div class="kv"><span>Connection</span><span>not connected</span></div>
-        <div class="kv"><span>Key storage</span><span>device only · encrypted at rest</span></div>
-        <div class="sheet-note">Key entry, validation and per-agent routing arrive in Phase 3. No provider is marked connected without a live test call.</div>
-      `);
+    const applyBtn = event.target.closest('[data-prop-apply]');
+    if (applyBtn) {
+      const [msgId, propId] = applyBtn.dataset.propApply.split('::');
+      await window.PDLAgents.applyProposal(state.aiProjectId, msgId, propId);
+      toast('Changes applied to project');
+      renderChatThread();
       return;
+    }
+
+    const rejBtn = event.target.closest('[data-prop-reject]');
+    if (rejBtn) {
+      const [msgId, propId] = rejBtn.dataset.propReject.split('::');
+      window.PDLAgents.rejectProposal(state.aiProjectId, msgId, propId);
+      renderChatThread();
     }
   });
 
-  $('#refreshBtn').addEventListener('click', async () => {
+  $('#themeBtn')?.addEventListener('click', () => handleAction('toggle-theme'));
+
+  $('#refreshBtn')?.addEventListener('click', async () => {
     const btn = $('#refreshBtn');
     btn.classList.add('spin');
     await fetchBuild(true);
     setTimeout(() => btn.classList.remove('spin'), 700);
-    toast(state.runState === 'error' ? 'GitHub is unreachable right now' : 'Build status refreshed');
+    toast(state.runState === 'error' ? 'GitHub unreachable right now' : 'Build status refreshed');
   });
 
-  $('#modeChips').addEventListener('click', (event) => {
+  $('#modeChips')?.addEventListener('click', (event) => {
     const chip = event.target.closest('[data-mode]');
     if (!chip) return;
     state.mode = chip.dataset.mode;
-    saveSettings({ mode: state.mode });
+    window.PDLVault.saveSettings({ mode: state.mode });
     $$('#modeChips .chip').forEach((c) => c.classList.toggle('is-active', c === chip));
+    renderAiLab();
   });
 
-  $('#projectSearch').addEventListener('input', (event) => {
+  $('#aiProjectSelect')?.addEventListener('change', (e) => {
+    state.aiProjectId = e.target.value || null;
+    window.PDLVault.saveSettings({ lastProject: state.aiProjectId });
+    renderChatThread();
+  });
+
+  $('#aiAutoApplyToggle')?.addEventListener('change', (e) => {
+    window.PDLAgents.runtime.autoApply = !!e.target.checked;
+  });
+
+  $('#aiClearChatBtn')?.addEventListener('click', () => {
+    if (!state.aiProjectId) return;
+    window.PDLAgents.clearThread(state.aiProjectId);
+    renderChatThread();
+    toast('Conversation cleared');
+  });
+
+  async function sendChatMessage() {
+    const inp = $('#chatInput');
+    const btn = $('#chatSend');
+    const text = inp.value.trim();
+    if (!text) return;
+    if (!state.aiProjectId) { toast('Create a project first'); return; }
+    inp.value = '';
+    btn.disabled = true;
+    try {
+      await window.PDLAgents.runTurn({ projectId: state.aiProjectId, mode: state.mode, userText: text });
+    } catch (err) {
+      toast(err.message || 'Agent call failed');
+    } finally {
+      btn.disabled = false;
+      renderAiLab();
+    }
+  }
+
+  $('#chatSend')?.addEventListener('click', sendChatMessage);
+  $('#chatInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendChatMessage(); }
+  });
+
+  $('#projectSearch')?.addEventListener('input', (event) => {
     state.filter = event.target.value.trim();
     renderProjects();
   });
@@ -655,6 +723,23 @@
 
   window.addEventListener('hashchange', () => {
     setView(location.hash.replace('#', ''), { scroll: false });
+  });
+
+  window.addEventListener('pdl:refresh-projects', renderProjects);
+  window.addEventListener('pdl:refresh-ai', renderAiLab);
+  window.addEventListener('pdl:refresh-profile', renderProfile);
+  window.addEventListener('pdl:navigate', (e) => {
+    if (e.detail?.projectId) state.aiProjectId = e.detail.projectId;
+    if (e.detail?.view) setView(e.detail.view);
+  });
+  window.addEventListener('pdl:open-tool', (e) => {
+    const pid = e.detail?.projectId || state.aiProjectId;
+    if (e.detail?.tool === 'doctor') window.PDLStudios.openDoctorStudio(pid);
+    else if (e.detail?.tool === 'terminal') window.PDLStudios.openTerminalStudio(pid);
+  });
+
+  window.PDLAgents.onUpdate(() => {
+    if (state.view === 'ai') renderAiLab();
   });
 
   window.addEventListener('beforeinstallprompt', (event) => {
@@ -669,17 +754,15 @@
     toast('Installed');
   });
 
-  /* ---------------- boot ---------------- */
-
   function boot() {
-    const settings = loadSettings();
+    const settings = window.PDLVault.loadSettings();
     state.mode = settings.mode || 'all';
     $$('#modeChips .chip').forEach((chip) => chip.classList.toggle('is-active', chip.dataset.mode === state.mode));
 
     renderProjects();
     renderTools();
-    renderAgents();
-    renderProviders();
+    renderAiLab();
+    renderProfile();
     updateInstallLine();
     updateStorageLine();
     renderBuild();
@@ -690,8 +773,7 @@
     fetchBuild();
 
     if (!IS_SHELL && 'serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('./sw.js').catch(() => { /* local asset mode */ });
-      navigator.serviceWorker.addEventListener('controllerchange', () => { /* new shell ready */ });
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   }
 

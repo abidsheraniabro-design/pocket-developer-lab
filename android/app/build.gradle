@@ -1,0 +1,82 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePath = System.getenv('PDL_KEYSTORE_FILE')
+def hasSigning = keystorePath != null && !keystorePath.trim().isEmpty() && file(keystorePath).exists()
+def versionCodeEnv = System.getenv('PDL_VERSION_CODE')
+def buildVersionCode = 1
+try {
+    if (versionCodeEnv != null && !versionCodeEnv.trim().isEmpty()) {
+        buildVersionCode = Integer.parseInt(versionCodeEnv.trim())
+    }
+} catch (NumberFormatException ignored) {
+    buildVersionCode = 1
+}
+
+android {
+    namespace 'com.pocketdevlab.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.pocketdevlab.app'
+        minSdk 24
+        targetSdk 34
+        versionCode buildVersionCode
+        versionName '0.1.0'
+        resourceConfigurations += ['en']
+    }
+
+    signingConfigs {
+        if (hasSigning) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('PDL_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('PDL_KEY_ALIAS')
+                keyPassword System.getenv('PDL_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasSigning) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig false
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// Bundle the PWA into the APK so the shell works fully offline.
+def webSource = rootProject.file('../web')
+def generatedAssetsRoot = layout.buildDirectory.dir('generated/web-assets')
+def syncWebAssets = tasks.register('syncWebAssets', Copy) {
+    from(webSource) {
+        exclude '**/.DS_Store'
+    }
+    into(generatedAssetsRoot.map { it.dir('www') })
+}
+android.sourceSets.main.assets.srcDirs += generatedAssetsRoot.get().asFile
+tasks.named('preBuild').configure { dependsOn syncWebAssets }
+tasks.named('clean').configure { delete generatedAssetsRoot }

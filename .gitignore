@@ -1,0 +1,20 @@
+# Gradle / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/release.keystore
+android/app/release.keystore
+*.jks
+*.keystore
+dist/
+
+# Generated web assets inside the Android build
+android/app/src/main/assets/www/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/

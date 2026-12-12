@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b10" />
+  <meta name="description" content="Pocket Developer Lab — an AI-powered development environment in your pocket." />
+  <title>Pocket Developer Lab</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-agents" viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h2M10 12h10M4 17h10M18 17h2"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 6v12M6 9h7a5 5 0 0 1 5 5v0"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 18H3z"/><path d="M12 9v5M12 17.5v.01"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14 4c3-1 6 2 5 5l-6 6-4-4z"/><path d="M9 12l3 3M5 15c-1 3 0 4 0 4s1 .5 4-1"/><circle cx="15" cy="8" r="1.2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M9 4l1.5 3M15 4l-1.5 3M3 9h4M17 9h4M3 14h4M17 14h4M4 19l4-2M20 19l-4-2"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3"/><path d="M7.5 14h9"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.8 0A3.5 3.5 0 0 1 18 18z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-1-2.6c3.3-.4 6.7-1.6 6.7-7.3a5.7 5.7 0 0 0-1.5-3.9 5.2 5.2 0 0 0-.1-4S15.9.1 12.7 1.7a13.6 13.6 0 0 0-7.4 0C2.1.1 1.9 1.2 1.9 1.2a5.2 5.2 0 0 0-.1 4A5.7 5.7 0 0 0 .3 9.1c0 5.6 3.4 6.9 6.7 7.3a3.4 3.4 0 0 0-1 2.6V21"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+  </svg>
+
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span>&lt;/&gt;</span></div>
+        <div class="brand-text">
+          <p class="brand-name">Pocket Developer Lab</p>
+          <p class="brand-sub" id="brandSub">local-first workspace</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="refreshBtn" aria-label="Refresh build status" title="Refresh build status">
+        <svg class="ico"><use href="#i-refresh"/></svg>
+      </button>
+    </header>
+
+    <main id="main">
+      <!-- HOME -->
+      <section class="view is-active" id="view-home" data-view="home">
+        <div class="hero">
+          <p class="eyebrow">Milestone 01</p>
+          <h1>Build from your pocket.</h1>
+          <p class="lede">A real Android build pipeline, running on free infrastructure. The IDE, agents and deployment studio follow in the next phases.</p>
+        </div>
+
+        <section class="card pipeline" aria-labelledby="pipelineTitle">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Build pipeline</p>
+              <h2 id="pipelineTitle">Signed Android APK</h2>
+            </div>
+            <span class="status" id="pipelineStatus"><span class="dot"></span><span>checking</span></span>
+          </div>
+          <p class="muted" id="pipelineMeta">Connecting to GitHub Actions…</p>
+          <div class="btn-row">
+            <a class="btn ghost" id="pipelineRunLink" href="https://github.com/abidsheraniabro-design/pocket-developer-lab/actions" target="_blank" rel="noopener">
+              <svg class="ico"><use href="#i-play"/></svg> View runs
+            </a>
+            <a class="btn primary" id="apkLink" href="https://github.com/abidsheraniabro-design/pocket-developer-lab/releases/tag/apk-latest" target="_blank" rel="noopener">
+              <svg class="ico"><use href="#i-download"/></svg> Get latest APK
+            </a>
+          </div>
+        </section>
+
+        <div class="stats" id="statsRow">
+          <div class="stat"><span class="stat-value" id="statProjects">0</span><span class="stat-label">Projects</span></div>
+          <div class="stat"><span class="stat-value">4</span><span class="stat-label">AI agents</span></div>
+          <div class="stat"><span class="stat-value" id="statBuilds">—</span><span class="stat-label">CI builds</span></div>
+          <div class="stat"><span class="stat-value">Free</span><span class="stat-label">Plan</span></div>
+        </div>
+
+        <div class="section-head">
+          <h2>Quick actions</h2>
+        </div>
+        <div class="quick-grid">
+          <button class="quick" data-action="new-project">
+            <span class="quick-icon"><svg class="ico"><use href="#i-plus"/></svg></span>
+            <span class="quick-label">New project</span>
+          </button>
+          <button class="quick" data-nav="ai">
+            <span class="quick-icon violet"><svg class="ico"><use href="#i-agents"/></svg></span>
+            <span class="quick-label">AI Lab</span>
+          </button>
+          <button class="quick" data-action="build-apk">
+            <span class="quick-icon amber"><svg class="ico"><use href="#i-cube"/></svg></span>
+            <span class="quick-label">APK builder</span>
+          </button>
+          <button class="quick" data-action="preview">
+            <span class="quick-icon blue"><svg class="ico"><use href="#i-globe"/></svg></span>
+            <span class="quick-label">Preview</span>
+          </button>
+        </div>
+
+        <div class="section-head">
+          <h2>Recent projects</h2>
+          <button class="text-btn" data-nav="projects">See all</button>
+        </div>
+        <div id="recentList" class="stack"></div>
+      </section>
+
+      <!-- PROJECTS -->
+      <section class="view" id="view-projects" data-view="projects">
+        <div class="section-head page-head">
+          <div>
+            <p class="eyebrow">Workspace</p>
+            <h1>Projects</h1>
+          </div>
+          <button class="btn primary sm" data-action="new-project">
+            <svg class="ico"><use href="#i-plus"/></svg> New
+          </button>
+        </div>
+        <div class="search-wrap">
+          <svg class="ico search-ico"><use href="#i-folder"/></svg>
+          <input id="projectSearch" type="search" placeholder="Filter projects…" autocomplete="off" />
+        </div>
+        <div id="projectList" class="stack"></div>
+      </section>
+
+      <!-- AI LAB -->
+      <section class="view" id="view-ai" data-view="ai">
+        <div class="page-head">
+          <p class="eyebrow">Shared context</p>
+          <h1>AI Lab</h1>
+          <p class="lede">Four specialists, one project memory. Provider setup unlocks in Phase 3.</p>
+        </div>
+
+        <div class="chips" id="modeChips" role="tablist" aria-label="Collaboration mode">
+          <button class="chip is-active" data-mode="all">All agents</button>
+          <button class="chip" data-mode="architect">Architect</button>
+          <button class="chip" data-mode="developer">Developer</button>
+          <button class="chip" data-mode="debugger">Debugger</button>
+          <button class="chip" data-mode="review">Review</button>
+        </div>
+
+        <div class="agents" id="agentList"></div>
+
+        <section class="card chat">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Shared conversation</p>
+              <h2>Project thread</h2>
+            </div>
+            <span class="badge">Phase 3</span>
+          </div>
+          <div class="chat-log" id="chatLog">
+            <div class="msg system">
+              <span class="msg-author">System</span>
+              <p>Agent chat activates when at least one provider key is connected. Keys stay on this device and are never sent to our servers — there are none.</p>
+            </div>
+          </div>
+          <div class="composer">
+            <textarea id="chatInput" rows="1" placeholder="Connect a provider to message the agents…" disabled></textarea>
+            <button class="send-btn" id="chatSend" disabled aria-label="Send message">
+              <svg class="ico"><use href="#i-play"/></svg>
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <!-- TOOLS -->
+      <section class="view" id="view-tools" data-view="tools">
+        <div class="page-head">
+          <p class="eyebrow">Toolbox</p>
+          <h1>Tools</h1>
+          <p class="lede">Everything shipped here is real. Tools tagged with a phase arrive in that phase — no fake buttons.</p>
+        </div>
+        <div class="tool-grid" id="toolGrid"></div>
+        <section class="card small">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Hosting</p>
+              <h2>Web app</h2>
+            </div>
+            <span class="status ok"><span class="dot"></span><span>live</span></span>
+          </div>
+          <p class="muted">The same interface runs as an installable PWA from GitHub Pages.</p>
+          <a class="btn ghost full" href="https://abidsheraniabro-design.github.io/pocket-developer-lab/" target="_blank" rel="noopener">
+            <svg class="ico"><use href="#i-external"/></svg> Open web version
+          </a>
+        </section>
+      </section>
+
+      <!-- PROFILE -->
+      <section class="view" id="view-profile" data-view="profile">
+        <div class="page-head">
+          <p class="eyebrow">Account</p>
+          <h1>Profile</h1>
+        </div>
+
+        <section class="card profile-card">
+          <div class="avatar">PD</div>
+          <div>
+            <h2>Local developer</h2>
+            <p class="muted">Guest session · no cloud account required</p>
+          </div>
+          <span class="plan-pill">Free</span>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>AI providers</h2>
+            <span class="badge">Phase 3</span>
+          </div>
+          <div class="rows" id="providerRows"></div>
+          <p class="fine">BYOK only. Free tiers are labelled as free; paid models are marked as paid. No key ever leaves this device except to its own provider.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Connections</h2>
+          </div>
+          <button class="row" data-action="github">
+            <span class="row-icon"><svg class="ico"><use href="#i-github"/></svg></span>
+            <span class="row-text"><strong>GitHub</strong><small>abidsheraniabro-design</small></span>
+            <svg class="ico chev"><use href="#i-external"/></svg>
+          </button>
+          <button class="row" data-action="storage">
+            <span class="row-icon"><svg class="ico"><use href="#i-database"/></svg></span>
+            <span class="row-text"><strong>Device storage</strong><small id="storageLine">calculating…</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>App</h2><span class="badge">v0.1.0</span></div>
+          <button class="row" data-action="install">
+            <span class="row-icon"><svg class="ico"><use href="#i-download"/></svg></span>
+            <span class="row-text"><strong>Install on device</strong><small id="installLine">Checking…</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
+          <button class="row" data-action="repo">
+            <span class="row-icon"><svg class="ico"><use href="#i-code"/></svg></span>
+            <span class="row-text"><strong>Source &amp; roadmap</strong><small>Public repository</small></span>
+            <svg class="ico chev"><use href="#i-external"/></svg>
+          </button>
+          <button class="row danger" data-action="clear">
+            <span class="row-icon"><svg class="ico"><use href="#i-trash"/></svg></span>
+            <span class="row-text"><strong>Clear local data</strong><small>Projects and settings on this device</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
+        </section>
+
+        <p class="fine center">Pocket Developer Lab · built for Android, hosted for free.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Primary">
+      <button class="tab is-active" data-nav="home">
+        <svg class="ico"><use href="#i-home"/></svg><span>Home</span>
+      </button>
+      <button class="tab" data-nav="projects">
+        <svg class="ico"><use href="#i-folder"/></svg><span>Projects</span>
+      </button>
+      <button class="tab" data-nav="ai">
+        <svg class="ico"><use href="#i-agents"/></svg><span>AI Lab</span>
+      </button>
+      <button class="tab" data-nav="tools">
+        <svg class="ico"><use href="#i-tools"/></svg><span>Tools</span>
+      </button>
+      <button class="tab" data-nav="profile">
+        <svg class="ico"><use href="#i-user"/></svg><span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="sheet-wrap" id="sheetWrap" hidden>
+    <div class="sheet-backdrop" data-close-sheet></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="sheetTitle">Sheet</h2>
+        <button class="icon-btn" data-close-sheet aria-label="Close">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

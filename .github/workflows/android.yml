@@ -1,0 +1,101 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and sign APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Decode signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PDL_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/android/release.keystore"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Signing key decoded."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::PDL_KEYSTORE_BASE64 is not set; skipping the signed release build."
+          fi
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.enabled == 'true'
+        working-directory: android
+        env:
+          PDL_KEYSTORE_FILE: ${{ github.workspace }}/android/release.keystore
+          PDL_KEYSTORE_PASSWORD: ${{ secrets.PDL_KEYSTORE_PASSWORD }}
+          PDL_KEY_ALIAS: ${{ secrets.PDL_KEY_ALIAS }}
+          PDL_KEY_PASSWORD: ${{ secrets.PDL_KEY_PASSWORD }}
+          PDL_VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Verify release signature
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/pocket-dev-lab-debug.apk
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk dist/pocket-dev-lab-release.apk
+          fi
+          ls -lh dist
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-dev-lab-${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish to latest APK release
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view apk-latest >/dev/null 2>&1; then
+            gh release create apk-latest \
+              --title "Pocket Developer Lab — latest APK" \
+              --notes "Built automatically from main by GitHub Actions. The release APK is signed with the project keystore; install it over older versions to update."
+          fi
+          gh release upload apk-latest dist/*.apk --clobber

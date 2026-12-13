@@ -113,7 +113,13 @@ test('Quantum Lab branding, chat-first drawer shell, and 1-tap Gmail bridge are 
   assert.match(html, /src="\.\/gmail\.js"/);
 
   const activity = text('android/app/src/main/java/com/pocketdevlab/app/MainActivity.java');
-  for (const symbol of ['connectGmailAccount', 'getGmailAccount', 'disconnectGmailAccount', 'peekApiKeyClipboard', 'newChooseAccountIntent']) {
+  for (const symbol of ['connectGmailAccount', 'getGmailAccount', 'disconnectGmailAccount', 'peekApiKeyClipboard', 'newChooseAccountIntent', 'linuxRunStreamCommand', 'linuxEnvStatus', 'openBrowserUrl']) {
     assert.ok(activity.includes(symbol), `MainActivity includes ${symbol}`);
+  }
+
+  assert.match(html, /src="\.\/harnesses\.js"/);
+  const providersJs = text('web/providers.js');
+  for (const id of ['gemini-cli', 'codex-cli', 'claude-cli', 'opencode-cli']) {
+    assert.ok(providersJs.includes(`id: '${id}'`), `providers.js includes harness ${id}`);
   }
 });

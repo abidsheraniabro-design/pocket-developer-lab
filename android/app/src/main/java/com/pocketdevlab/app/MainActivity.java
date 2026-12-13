@@ -141,7 +141,11 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.post(() -> {
                 if (webView != null) {
-                    webView.evaluateJavascript("window.PDLGmail&&window.PDLGmail.onFocus&&window.PDLGmail.onFocus()", null);
+                    webView.evaluateJavascript(
+                            "window.PDLGmail&&window.PDLGmail.onFocus&&window.PDLGmail.onFocus();"
+                            + "window.QLHarnesses&&window.QLHarnesses.onFocus&&window.QLHarnesses.onFocus()",
+                            null
+                    );
                 }
             });
         }
@@ -539,6 +543,44 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void linuxRunCommand(String command, String requestId) {
             if (linuxManager != null) linuxManager.runCommand(command, requestId);
+        }
+
+        @JavascriptInterface
+        public void linuxRunStreamCommand(String command, String requestId) {
+            if (linuxManager != null) linuxManager.runStreamCommand(command, requestId);
+        }
+
+        @JavascriptInterface
+        public void linuxCancelCommand(String requestId) {
+            if (linuxManager != null) linuxManager.cancelCommand(requestId);
+        }
+
+        @JavascriptInterface
+        public String linuxEnvStatus() {
+            return linuxManager == null ? "{\"available\":false}" : linuxManager.getDevEnvironmentStatus();
+        }
+
+        @JavascriptInterface
+        public boolean openBrowserUrl(String url) {
+            if (url == null) return false;
+            String clean = url.trim();
+            if (!clean.startsWith("https://") && !clean.startsWith("http://")) return false;
+            runOnUiThread(() -> openExternally(Uri.parse(clean)));
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean copyToClipboard(String text) {
+            if (text == null) return false;
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Quantum Lab", text));
+                    }
+                } catch (Exception ignored) { }
+            });
+            return true;
         }
 
         @JavascriptInterface

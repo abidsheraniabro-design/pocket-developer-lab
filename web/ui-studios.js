@@ -599,10 +599,12 @@
           <button class="btn primary" id="ghSavePatBtn">Connect Token</button>
           ${hasTok ? '<button class="btn ghost" id="ghSignOutBtn">Sign Out</button>' : ''}
         </div>
+        <button type="button" class="btn primary full" id="ghBrowserAuthBtn" style="margin-top:10px">Sign in with GitHub Browser (Auto-Auth)</button>
         <div class="hr"></div>
         <p class="fine">Or generate a token directly in GitHub Settings → Developer settings → Personal access tokens.</p>
-        <a class="btn ghost full" href="https://github.com/settings/tokens/new?scopes=repo,workflow,read:user&description=Pocket+Developer+Lab" target="_blank" rel="noopener">Create GitHub Token</a>
+        <a class="btn ghost full" href="https://github.com/settings/tokens/new?scopes=repo,workflow,read:user&description=Quantum+Lab" target="_blank" rel="noopener">Create GitHub Token</a>
       `;
+      $('#ghBrowserAuthBtn')?.addEventListener('click', () => window.QLHarnesses?.startGitHubBrowserAuth?.());
       $('#ghSavePatBtn').addEventListener('click', async () => {
         const tok = $('#ghPatInput').value.trim();
         if (!tok) return;

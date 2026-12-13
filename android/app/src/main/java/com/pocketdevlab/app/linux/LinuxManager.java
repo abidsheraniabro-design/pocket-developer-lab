@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -47,6 +48,7 @@ public final class LinuxManager {
 
     private final AtomicBoolean installing = new AtomicBoolean(false);
     private final AtomicBoolean starting = new AtomicBoolean(false);
+    private final ConcurrentHashMap<String, Process> activeStreams = new ConcurrentHashMap<>();
     private volatile String projectId;
 
     public LinuxManager(Context context, EventSink sink) {
@@ -184,9 +186,65 @@ public final class LinuxManager {
     }
 
     public void shutdown() {
+        for (Process p : activeStreams.values()) {
+            try { p.destroyForcibly(); } catch (Exception ignored) { }
+        }
+        activeStreams.clear();
         session.stop();
         io.shutdownNow();
         commands.shutdownNow();
+    }
+
+    public String getDevEnvironmentStatus() {
+        JSONObject json = new JSONObject();
+        try {
+            boolean installed = installer.isInstalled();
+            json.put("available", true);
+            json.put("linuxInstalled", installed);
+            json.put("installing", installing.get());
+            if (!installed) {
+                return json.toString();
+            }
+            File rootfs = installer.getRootfs();
+            json.put("git", hasAnyFile(rootfs, "usr/bin/git", "usr/local/bin/git"));
+            json.put("gh", hasAnyFile(rootfs, "usr/bin/gh", "usr/local/bin/gh"));
+            json.put("ghAuthed", hasNonEmptyFile(rootfs, "root/.config/gh/hosts.yml"));
+            json.put("node", hasAnyFile(rootfs, "usr/bin/node", "usr/local/bin/node"));
+            json.put("python3", hasAnyFile(rootfs, "usr/bin/python3", "usr/local/bin/python3"));
+            json.put("geminiCli", hasAnyFile(rootfs, "usr/local/bin/gemini", "root/.npm-global/bin/gemini", "usr/bin/gemini"));
+            json.put("geminiAuthed", hasNonEmptyFile(rootfs, "root/.gemini/oauth_creds.json")
+                    || hasNonEmptyFile(rootfs, "root/.gemini/google_accounts.json"));
+            json.put("codexCli", hasAnyFile(rootfs, "usr/local/bin/codex", "root/.npm-global/bin/codex", "usr/bin/codex"));
+            json.put("codexAuthed", hasNonEmptyFile(rootfs, "root/.codex/auth.json"));
+            json.put("claudeCli", hasAnyFile(rootfs, "usr/local/bin/claude", "root/.npm-global/bin/claude", "root/.local/bin/claude"));
+            json.put("claudeAuthed", hasNonEmptyFile(rootfs, "root/.claude/.credentials.json")
+                    || hasNonEmptyFile(rootfs, "root/.claude.json"));
+            json.put("opencodeCli", hasAnyFile(rootfs, "usr/local/bin/opencode", "root/.npm-global/bin/opencode", "root/.opencode/bin/opencode"));
+        } catch (Exception e) {
+            try { json.put("error", friendly(e)); } catch (Exception ignored) { }
+        }
+        return json.toString();
+    }
+
+    private static boolean hasAnyFile(File rootfs, String... relPaths) {
+        for (String rel : relPaths) {
+            File f = new File(rootfs, rel);
+            if (f.isFile()) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasNonEmptyFile(File rootfs, String relPath) {
+        File f = new File(rootfs, relPath);
+        return f.isFile() && f.length() > 2;
+    }
+
+    public void cancelCommand(String requestId) {
+        if (requestId == null) return;
+        Process p = activeStreams.remove(requestId);
+        if (p != null) {
+            try { p.destroy(); } catch (Exception ignored) { }
+        }
     }
 
     /**
@@ -296,7 +354,7 @@ public final class LinuxManager {
                 cmd.add("TERM=dumb");
                 cmd.add("LANG=C.UTF-8");
                 cmd.add("LC_ALL=C.UTF-8");
-                cmd.add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+                cmd.add("PATH=/root/.npm-global/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
                 cmd.add("/bin/bash");
                 cmd.add("-lc");
                 cmd.add(command);
@@ -335,6 +393,101 @@ public final class LinuxManager {
                     output.write(("\n[" + friendly(e) + "]\n").getBytes(StandardCharsets.UTF_8));
                 } catch (IOException ignored) { }
             } finally {
+                if (process != null) process.destroy();
+            }
+            emitCommandDone(requestId, code, output.toByteArray(), truncated,
+                    System.currentTimeMillis() - started, null);
+        });
+    }
+
+    /**
+     * Streaming command runner for interactive-ish CLI logins, package installs,
+     * and AI harness prompts (10-minute timeout, live cmd-chunk events).
+     */
+    public void runStreamCommand(final String command, final String requestId) {
+        if (command == null || command.trim().isEmpty()) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Empty command");
+            return;
+        }
+        if (command.getBytes(StandardCharsets.UTF_8).length > 32 * 1024) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Command is too long");
+            return;
+        }
+        if (!installer.isInstalled()) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Linux runtime is not installed");
+            return;
+        }
+        commands.execute(() -> {
+            long started = System.currentTimeMillis();
+            Process process = null;
+            boolean truncated = false;
+            int code = -1;
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try {
+                installer.writeResolvConf();
+                boolean useWorkspace = projectId != null && !projectId.isEmpty();
+                String workDir = useWorkspace ? "/workspace" : "/root";
+                List<String> cmd = new ArrayList<>();
+                for (String part : LinuxSession.prootPrefix(installer, workDir)) cmd.add(part);
+                if (useWorkspace) {
+                    File workspace = installer.workspaceFor(projectId);
+                    cmd.add("-b");
+                    cmd.add(workspace.getAbsolutePath() + ":/workspace");
+                }
+                cmd.add("/usr/bin/env");
+                cmd.add("-i");
+                cmd.add("HOME=/root");
+                cmd.add("TERM=xterm-256color");
+                cmd.add("LANG=C.UTF-8");
+                cmd.add("LC_ALL=C.UTF-8");
+                cmd.add("PATH=/root/.npm-global/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+                cmd.add("/bin/bash");
+                cmd.add("-lc");
+                cmd.add(command);
+
+                ProcessBuilder builder = new ProcessBuilder(cmd);
+                builder.redirectErrorStream(true);
+                LinuxSession.applyProotEnvironment(builder, installer);
+                process = builder.start();
+                if (requestId != null) activeStreams.put(requestId, process);
+                final Process runningProcess = process;
+                Thread watchdog = new Thread(() -> {
+                    try {
+                        Thread.sleep(600_000L);
+                        runningProcess.destroy();
+                    } catch (InterruptedException ignored) { }
+                }, "pdl-linux-stream-timeout");
+                watchdog.setDaemon(true);
+                watchdog.start();
+
+                InputStream in = process.getInputStream();
+                byte[] buffer = new byte[4096];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    String chunk = new String(buffer, 0, read, StandardCharsets.UTF_8);
+                    JSONObject chunkPayload = new JSONObject();
+                    try {
+                        chunkPayload.put("id", requestId);
+                        chunkPayload.put("text", chunk);
+                    } catch (Exception ignored) { }
+                    sink.emit("cmd-chunk", chunkPayload);
+
+                    if (output.size() + read <= MAX_COMMAND_BYTES) {
+                        output.write(buffer, 0, read);
+                    } else if (!truncated) {
+                        int room = MAX_COMMAND_BYTES - output.size();
+                        if (room > 0) output.write(buffer, 0, room);
+                        truncated = true;
+                    }
+                }
+                code = process.waitFor();
+                watchdog.interrupt();
+            } catch (Exception e) {
+                try {
+                    output.write(("\n[" + friendly(e) + "]\n").getBytes(StandardCharsets.UTF_8));
+                } catch (IOException ignored) { }
+            } finally {
+                if (requestId != null) activeStreams.remove(requestId);
                 if (process != null) process.destroy();
             }
             emitCommandDone(requestId, code, output.toByteArray(), truncated,

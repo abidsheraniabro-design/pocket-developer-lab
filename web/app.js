@@ -574,6 +574,7 @@
       case 'new-project': window.PDLStudios.openProjectWizard(); break;
       case 'build-apk': window.PDLStudios.openApkStudio(state.aiProjectId); break;
       case 'preview': openLastWorkspace(); break;
+      case 'harnesses': window.QLHarnesses?.openHarnessesSheet?.(); break;
       case 'gmail-connect': window.PDLGmail?.openSheet?.(); break;
       case 'github-studio': window.PDLStudios.openGitHubStudio(state.aiProjectId); break;
       case 'security': window.PDLStudios.openSecurityAuditSheet(); break;

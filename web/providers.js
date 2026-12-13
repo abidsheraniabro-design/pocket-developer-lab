@@ -330,6 +330,77 @@
       docsUrl: 'https://ai.google.dev/gemini-api/docs/openai'
     },
     {
+      id: 'gemini-cli',
+      name: 'Gemini CLI (Gmail Login)',
+      tier: 'free',
+      tierLabel: 'free · Gmail',
+      isHarness: true,
+      requiresKey: false,
+      keyPlaceholder: 'Browser Gmail OAuth',
+      baseUrl: 'local://ubuntu-proot/gemini',
+      pricing: 'Free tier via Google account browser login (no API key required).',
+      rateLimits: 'Free Google login quota (up to ~1,000 req/day)',
+      capabilities: ['gmail-oauth', 'code', 'reasoning', 'agentic'],
+      models: [
+        { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Gmail)', ctx: '1M', free: true },
+        { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Gmail)', ctx: '1M', free: true }
+      ],
+      docsUrl: 'https://github.com/google-gemini/gemini-cli'
+    },
+    {
+      id: 'codex-cli',
+      name: 'Codex (Browser Login)',
+      tier: 'free',
+      tierLabel: 'browser OAuth',
+      isHarness: true,
+      requiresKey: false,
+      keyPlaceholder: 'Browser OAuth',
+      baseUrl: 'local://ubuntu-proot/codex',
+      pricing: 'Authenticate via browser ChatGPT / Gmail login inside Ubuntu.',
+      rateLimits: 'Account plan dependent',
+      capabilities: ['browser-oauth', 'code', 'agentic'],
+      models: [
+        { id: 'gpt-5-codex', label: 'Codex Default', ctx: '128k', free: true },
+        { id: 'o4-mini', label: 'o4-mini', ctx: '128k', free: true }
+      ],
+      docsUrl: 'https://github.com/openai/codex'
+    },
+    {
+      id: 'claude-cli',
+      name: 'Claude Code (Browser Login)',
+      tier: 'free',
+      tierLabel: 'browser OAuth',
+      isHarness: true,
+      requiresKey: false,
+      keyPlaceholder: 'Browser OAuth',
+      baseUrl: 'local://ubuntu-proot/claude',
+      pricing: 'Authenticate via Claude browser login inside Ubuntu.',
+      rateLimits: 'Account plan dependent',
+      capabilities: ['browser-oauth', 'code', 'agentic'],
+      models: [
+        { id: 'sonnet', label: 'Claude Sonnet (CLI)', ctx: '200k', free: true },
+        { id: 'haiku', label: 'Claude Haiku (CLI)', ctx: '200k', free: true }
+      ],
+      docsUrl: 'https://docs.anthropic.com/en/docs/claude-code'
+    },
+    {
+      id: 'opencode-cli',
+      name: 'OpenCode CLI',
+      tier: 'local',
+      tierLabel: 'CLI · free',
+      isHarness: true,
+      requiresKey: false,
+      keyPlaceholder: 'CLI runtime',
+      baseUrl: 'local://ubuntu-proot/opencode',
+      pricing: 'Open-source coding CLI inside the bundled Ubuntu environment.',
+      rateLimits: 'Configured model dependent',
+      capabilities: ['agentic', 'code', 'local-cli'],
+      models: [
+        { id: 'default', label: 'OpenCode Default', ctx: 'varies', free: true }
+      ],
+      docsUrl: 'https://opencode.ai/docs'
+    },
+    {
       id: 'custom-openai',
       name: 'Custom OpenAI-compatible',
       tier: 'local',
@@ -474,6 +545,12 @@
   async function testConnection(providerId, overrideModel = null) {
     const state = getProviderState(providerId);
     if (!state) throw new Error('Unknown provider');
+    if (state.isHarness) {
+      if (!window.QLHarnesses?.testHarness) {
+        return { ok: false, error: 'Ubuntu CLI harness is only available in the Android APK.' };
+      }
+      return window.QLHarnesses.testHarness(providerId);
+    }
     const key = await getApiKey(providerId);
     if (state.requiresKey && !key) {
       saveConfig(providerId, { connected: false, lastError: 'API key missing', lastTestedAt: Date.now() });
@@ -639,6 +716,19 @@
   async function callSingleProvider({ providerId, model, messages, system = '', maxTokens = 2048, temperature = 0.25 }) {
     const state = getProviderState(providerId);
     if (!state) throw new Error(`Unknown provider: ${providerId}`);
+    if (state.isHarness) {
+      if (!window.QLHarnesses?.runPrompt) {
+        throw new Error(`${state.name} requires the Android APK Ubuntu environment.`);
+      }
+      const res = await window.QLHarnesses.runPrompt({
+        providerId,
+        model: model || state.customModel || state.models[0]?.id,
+        messages,
+        system
+      });
+      recordUsage(providerId, 0, Math.round((res.text || '').length / 4));
+      return res;
+    }
     const key = await getApiKey(providerId);
     if (state.requiresKey && !key) {
       throw new Error(`${state.name} API key is not configured.`);
@@ -732,6 +822,21 @@
   async function streamSingleProvider({ providerId, model, messages, system = '', maxTokens = 3072, temperature = 0.3, onDelta, signal }) {
     const state = getProviderState(providerId);
     if (!state) throw new Error(`Unknown provider: ${providerId}`);
+    if (state.isHarness) {
+      if (!window.QLHarnesses?.runPrompt) {
+        throw new Error(`${state.name} requires the Android APK Ubuntu environment.`);
+      }
+      const res = await window.QLHarnesses.runPrompt({
+        providerId,
+        model: model || state.customModel || state.models[0]?.id,
+        messages,
+        system,
+        onDelta,
+        signal
+      });
+      recordUsage(providerId, 0, Math.round((res.text || '').length / 4));
+      return res;
+    }
     const key = await getApiKey(providerId);
     if (state.requiresKey && !key) throw new Error(`${state.name} API key is not configured.`);
 

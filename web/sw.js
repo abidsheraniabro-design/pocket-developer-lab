@@ -20,6 +20,7 @@ const ASSETS = [
   './marketplace.js',
   './ui-studios.js',
   './gmail.js',
+  './harnesses.js',
   './app.js',
   './workspace.js',
   './vendor/editor.bundle.js',

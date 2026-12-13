@@ -278,15 +278,17 @@
     const connected = await window.PDLProviders.getConnectedProviders();
     const pills = [];
     if (!gmail.connected) {
-      pills.push(`<button type="button" class="ql-setup-btn amber" id="quickGmailBtn"><svg class="ico"><use href="#i-mail"/></svg> Connect Gmail (1-tap)</button>`);
+      pills.push(`<button type="button" class="ql-setup-btn amber" id="quickGmailBtn"><svg class="ico"><use href="#i-mail"/></svg> Gmail Sign-In</button>`);
     }
     if (!connected.length) {
-      pills.push(`<button type="button" class="ql-setup-btn" id="quickProviderBtn"><svg class="ico"><use href="#i-key"/></svg> Connect Free AI</button>`);
+      pills.push(`<button type="button" class="ql-setup-btn" id="quickHarnessBtn"><svg class="ico"><use href="#i-key"/></svg> AI Browser Sign-In</button>`);
     }
-    box.hidden = pills.length === 0;
+    pills.push(`<button type="button" class="ql-setup-btn" id="quickGhHubBtn"><svg class="ico"><use href="#i-github"/></svg> GitHub &amp; Env</button>`);
+    box.hidden = connected.length > 0 && gmail.connected;
     box.innerHTML = pills.join('');
     $('#quickGmailBtn')?.addEventListener('click', () => window.PDLGmail?.connect?.());
-    $('#quickProviderBtn')?.addEventListener('click', openModelPicker);
+    $('#quickHarnessBtn')?.addEventListener('click', () => window.QLHarnesses?.openHarnessesSheet?.());
+    $('#quickGhHubBtn')?.addEventListener('click', () => window.QLHarnesses?.openGitHubHub?.());
   }
 
   function renderThread() {
@@ -713,7 +715,8 @@
       </button>`;
 
     openSheet('Choose model', `
-      <p class="lede">Chat streams live from the provider you pick. Keys stay in the encrypted on-device vault.</p>
+      <p class="lede">Sign in via browser or connect a free API key. Everything stays encrypted on-device.</p>
+      <button type="button" class="btn primary full" data-open-harnesses style="margin-bottom:12px">AI Logins &amp; Browser Auth (Gmail, Codex, Claude)</button>
       <div class="picker-section">Connected providers</div>
       ${connectedHtml}
       <div class="picker-section">Free providers to connect</div>
@@ -727,6 +730,10 @@
     const body = $('#sheetBody');
     if (!body) return;
     body.onclick = async (event) => {
+      if (event.target.closest('[data-open-harnesses]')) {
+        window.QLHarnesses?.openHarnessesSheet?.();
+        return;
+      }
       const pick = event.target.closest('[data-pick-model]');
       if (pick) {
         const [providerId, encodedModel] = pick.dataset.pickModel.split('::');
@@ -1039,7 +1046,11 @@
       if (navItem) {
         const dest = navItem.dataset.drawerNav;
         closeDrawer();
-        if (dest === 'agents') {
+        if (dest === 'harnesses') {
+          window.QLHarnesses?.openHarnessesSheet?.();
+        } else if (dest === 'github-hub') {
+          window.QLHarnesses?.openGitHubHub?.();
+        } else if (dest === 'agents') {
           window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
           showTab('agents');
         } else if (dest === 'ai') {

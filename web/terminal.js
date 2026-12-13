@@ -712,6 +712,58 @@
     });
   }
 
+  function runNativeStreamCommand(command, { onChunk = null, timeoutMs = 600000 } = {}) {
+    let reqId = '';
+    const promise = new Promise((resolve, reject) => {
+      const client = nativeClient();
+      if (!client || typeof client.linuxRunStreamCommand !== 'function') {
+        reject(new Error('Native streaming runner is only available in the Android APK'));
+        return;
+      }
+      if (!runtime.native.installed) {
+        reject(new Error('Install the Linux runtime first'));
+        return;
+      }
+      reqId = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const timer = setTimeout(() => {
+        runtime.native.pendingCommands.delete(reqId);
+        try { client.linuxCancelCommand?.(reqId); } catch { /* ignore */ }
+        reject(new Error('Command timed out'));
+      }, timeoutMs);
+      runtime.native.pendingCommands.set(reqId, { resolve, reject, timer, onChunk });
+      try {
+        client.linuxRunStreamCommand(String(command || ''), reqId);
+      } catch (error) {
+        clearTimeout(timer);
+        runtime.native.pendingCommands.delete(reqId);
+        reject(error);
+      }
+    });
+    promise.requestId = reqId;
+    promise.cancel = () => {
+      if (!reqId) return;
+      try { nativeClient()?.linuxCancelCommand?.(reqId); } catch { /* ignore */ }
+    };
+    return promise;
+  }
+
+  function installLinuxRuntime() {
+    const client = nativeClient();
+    if (!client) return false;
+    runtime.native.installing = true;
+    runtime.native.percent = 0;
+    runtime.native.message = 'Preparing the Linux runtime…';
+    updateLinuxButton();
+    try {
+      client.linuxInstall('i' + Date.now().toString(36));
+      return true;
+    } catch (error) {
+      runtime.native.installing = false;
+      updateLinuxButton();
+      return false;
+    }
+  }
+
   function runNativeCommand(command) {
     return new Promise((resolve, reject) => {
       const client = nativeClient();
@@ -791,6 +843,7 @@
       n.message = String(payload.message || 'Extracting Ubuntu…');
       updateLinuxButton();
       paintLinuxProgress();
+      window.dispatchEvent(new CustomEvent('ql:linux-event', { detail: { event, payload } }));
       return;
     }
     if (event === 'install-done') {
@@ -801,6 +854,7 @@
       if ($('#sheetTitle')?.textContent === 'Linux runtime') window.PDLShell?.closeSheet?.();
       printLine('Ubuntu 24.04 is installed. Starting the shell…', green());
       startNative().catch((error) => printLine(error.message || String(error), red()));
+      window.dispatchEvent(new CustomEvent('ql:linux-event', { detail: { event, payload } }));
       return;
     }
     if (event === 'install-error') {
@@ -809,6 +863,7 @@
       const message = payload.message || 'Linux installation failed';
       printLine(message, red());
       if ($('#linuxProgressBar')) openLinuxSheet();
+      window.dispatchEvent(new CustomEvent('ql:linux-event', { detail: { event, payload } }));
       return;
     }
     if (event === 'term-start') {
@@ -855,6 +910,13 @@
       updateLinuxButton();
       printLine(payload.message || 'The Ubuntu session failed to start.', red());
       prompt();
+      return;
+    }
+    if (event === 'cmd-chunk') {
+      const pending = n.pendingCommands.get(payload.id);
+      if (pending && typeof pending.onChunk === 'function') {
+        try { pending.onChunk(String(payload.text || '')); } catch { /* ignore */ }
+      }
       return;
     }
     if (event === 'cmd-done') {
@@ -1548,7 +1610,9 @@
     openLinuxSheet,
     startLinux: startNative,
     stopLinux: stopNative,
+    installLinux: installLinuxRuntime,
     runNativeCommand,
+    runNativeStreamCommand,
     runCommand,
     syncWorkspace: syncNativeWorkspace,
     linuxStatus: refreshNativeStatus,

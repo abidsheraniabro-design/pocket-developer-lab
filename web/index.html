@@ -361,6 +361,11 @@
           <div class="card-head">
             <h2>Connections &amp; Security</h2>
           </div>
+          <button class="row" data-action="harnesses">
+            <span class="row-icon"><svg class="ico"><use href="#i-agents"/></svg></span>
+            <span class="row-text"><strong>AI Logins &amp; Dev Environment</strong><small>Browser sign-in (Gemini, Codex, Claude, OpenCode, Ubuntu)</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
           <button class="row" data-action="gmail-connect">
             <span class="row-icon"><svg class="ico"><use href="#i-mail"/></svg></span>
             <span class="row-text"><strong id="gmailTitle">Gmail Account</strong><small id="gmailLine">Not connected · 1-tap connect</small></span>
@@ -464,6 +469,8 @@
       </div>
       <nav class="drawer-nav" aria-label="App sections">
         <button type="button" class="drawer-nav-item" data-drawer-nav="ai"><svg class="ico"><use href="#i-agents"/></svg><span>AI Chat</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="harnesses"><svg class="ico"><use href="#i-key"/></svg><span>AI Logins</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="github-hub"><svg class="ico"><use href="#i-github"/></svg><span>GitHub &amp; Env</span></button>
         <button type="button" class="drawer-nav-item" data-drawer-nav="agents"><svg class="ico"><use href="#i-layers"/></svg><span>Agent Team</span></button>
         <button type="button" class="drawer-nav-item" data-drawer-nav="projects"><svg class="ico"><use href="#i-folder"/></svg><span>Projects</span></button>
         <button type="button" class="drawer-nav-item" data-drawer-nav="tools"><svg class="ico"><use href="#i-tools"/></svg><span>Tools &amp; Studios</span></button>
@@ -518,6 +525,7 @@
   <script src="./marketplace.js"></script>
   <script src="./ui-studios.js"></script>
   <script src="./gmail.js"></script>
+  <script src="./harnesses.js"></script>
   <script src="./app.js"></script>
   <script src="./workspace.js"></script>
 </body>

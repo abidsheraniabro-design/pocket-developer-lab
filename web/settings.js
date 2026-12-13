@@ -312,7 +312,11 @@
     return `<div class="kv"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
   }
 
-  function unavailable(title, sub, what) {
+  function unavailable(title, sub, what, action = '') {
+    if (action) return `<button type="button" class="settings-row settings-action-row" data-set-action="${esc(action)}">
+      <span class="settings-row-main"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>
+      ${badge(what || 'Open', 'warn')}
+    </button>`;
     return `<div class="settings-row is-disabled">
       <span class="settings-row-main"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>
       ${badge(what || 'Not in this build', 'warn')}
@@ -638,7 +642,7 @@
       `)}
       ${card('Uninstall protection', `
         ${unavailable('Activate uninstall protection', 'Android Device Administrator shield for sideloaded APKs', 'Requires device admin')}
-        ${unavailable('Open system device-admin list', 'Opens Android system settings', 'Requires native intent')}
+        ${unavailable('Open system device-admin list', 'Opens Android system settings', 'Open settings', 'open-device-admin-settings')}
       `, 'AntiGem registers a Device Admin receiver. This build targets sideload-only Android 10+ and does not request admin rights.')}
       ${card('App Info clear-data shield', `
         ${unavailable('Replace Clear Data with Space Manager', 'Intercept Android App Info → Clear Data', 'Requires native activity')}
@@ -914,8 +918,9 @@
       ${card('Status', `
         ${kv('adb binary', 'not installed')}
         ${kv('Wireless debugging', 'not connected')}
+        ${unavailable('Open Developer options', 'Enable USB or wireless debugging on Android', 'Open settings', 'open-developer-settings')}
         ${unavailable('Install android-tools', 'Needs a package manager and host adb', 'Unavailable')}
-        ${unavailable('Pair device with code', 'Requires native wireless-debugging APIs', 'Unavailable')}
+        ${unavailable('Open Wireless debugging settings', 'Use Android Developer Options to pair this phone', 'Open settings', 'open-wireless-settings')}
       `)}
       ${note('AntiGem bundles android-tools in its Linux image. Quantum Lab is sideload-only with targetSdk 28 and does not include adb.')}
     `;
@@ -927,7 +932,7 @@
       ${card('Status', `
         ${kv('Accessibility service', 'not registered')}
         ${kv('Screenshots', 'unavailable')}
-        ${unavailable('Enable Android Automation', 'Accessibility + screenshot service', 'Not in this build')}
+        ${unavailable('Open Accessibility settings', 'Enable an accessibility service for Android automation', 'Open settings', 'open-accessibility-settings')}
       `)}
       ${note('This app does not request accessibility or screen-capture permissions. Agent tools are limited to the project files and terminal you explicitly open.')}
     `;
@@ -1209,9 +1214,20 @@
       case 'check-updates': checkUpdates(); break;
       case 'open-repo': openUrl('https://github.com/abidsheraniabro-design/quantum-lab'); break;
       case 'open-apk': openUrl('https://github.com/abidsheraniabro-design/quantum-lab/releases/download/apk-latest/pocket-dev-lab-release.apk'); break;
+      case 'open-accessibility-settings': openNativeSettings('accessibility'); break;
+      case 'open-developer-settings': openNativeSettings('developer'); break;
+      case 'open-device-admin-settings': openNativeSettings('device-admin'); break;
+      case 'open-wireless-settings': openNativeSettings('wireless'); break;
       case 'clear-net': netLog.length = 0; renderNetlog(); break;
       default: break;
     }
+  }
+
+  function openNativeSettings(kind) {
+    try {
+      if (window.PDLNative?.openSystemSettings?.(kind)) return;
+    } catch { /* fall through to the explanatory message */ }
+    notify('This Android system setting is available in the installed APK only.');
   }
 
   /* ---------------- backend ---------------- */

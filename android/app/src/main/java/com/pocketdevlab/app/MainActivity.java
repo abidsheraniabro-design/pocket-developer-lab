@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -315,6 +316,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isNativeShell() {
             return true;
+        }
+
+        /** Opens only Android system settings pages requested by the local Settings UI. */
+        @JavascriptInterface
+        public boolean openSystemSettings(String page) {
+            String action;
+            if ("accessibility".equals(page)) {
+                action = Settings.ACTION_ACCESSIBILITY_SETTINGS;
+            } else if ("developer".equals(page)) {
+                action = Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS;
+            } else if ("device-admin".equals(page)) {
+                action = Settings.ACTION_DEVICE_ADMIN_SETTINGS;
+            } else if ("wireless".equals(page)) {
+                action = Settings.ACTION_WIRELESS_SETTINGS;
+            } else {
+                return false;
+            }
+            try {
+                startActivity(new Intent(action));
+                return true;
+            } catch (ActivityNotFoundException e) {
+                Log.w(TAG, "System settings page unavailable: " + page, e);
+                return false;
+            }
         }
 
         @JavascriptInterface

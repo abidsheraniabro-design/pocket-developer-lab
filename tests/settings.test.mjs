@@ -69,6 +69,17 @@ test('chat and terminal consume the preferences', () => {
   assert.match(agents, /PDLSettings\?\.prefs\?\.\(\)\.agents/);
 });
 
+test('native Android settings actions are safely bridged', () => {
+  const settings = text('web/settings.js');
+  assert.match(settings, /openNativeSettings\('accessibility'\)/);
+  assert.match(settings, /openNativeSettings\('wireless'\)/);
+  const activity = text('android/app/src/main/java/com/pocketdevlab/app/MainActivity.java');
+  assert.match(activity, /openSystemSettings\(String page\)/);
+  assert.match(activity, /ACTION_ACCESSIBILITY_SETTINGS/);
+  assert.match(activity, /ACTION_APPLICATION_DEVELOPMENT_SETTINGS/);
+  assert.match(activity, /ACTION_WIRELESS_SETTINGS/);
+});
+
 test('service worker and version stay in sync', () => {
   const sw = text('web/sw.js');
   assert.match(sw, /ql-shell-v1\.4\.0/);

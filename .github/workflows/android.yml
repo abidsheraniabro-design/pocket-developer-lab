@@ -96,6 +96,10 @@ jobs:
           if ! gh release view apk-latest >/dev/null 2>&1; then
             gh release create apk-latest \
               --title "Pocket Developer Lab — latest APK" \
-              --notes "Built automatically from main by GitHub Actions. The release APK is signed with the project keystore; install it over older versions to update."
+              --notes "Built automatically from main by GitHub Actions. Install pocket-dev-lab-release.apk over older versions to update. The debug APK stays available only as a workflow artifact."
           fi
-          gh release upload apk-latest dist/*.apk --clobber
+          if [ -f dist/pocket-dev-lab-release.apk ]; then
+            gh release upload apk-latest dist/pocket-dev-lab-release.apk --clobber
+          else
+            echo "::warning::No signed release APK was built; the debug APK is kept as a workflow artifact only."
+          fi

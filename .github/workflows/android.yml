@@ -95,7 +95,7 @@ jobs:
         run: |
           if ! gh release view apk-latest >/dev/null 2>&1; then
             gh release create apk-latest \
-              --title "Pocket Developer Lab — latest APK" \
+              --title "Quantum Lab — latest APK" \
               --notes "Built automatically from main by GitHub Actions. Install pocket-dev-lab-release.apk over older versions to update. The debug APK stays available only as a workflow artifact."
           fi
           if [ -f dist/pocket-dev-lab-release.apk ]; then

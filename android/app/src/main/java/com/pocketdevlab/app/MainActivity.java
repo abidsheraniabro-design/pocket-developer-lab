@@ -53,7 +53,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Pocket Developer Lab shell.
+ * Quantum Lab shell.
  *
  * Serves the bundled PWA from assets over a virtual https origin (app.local) so that
  * localStorage, IndexedDB, fetch() and WebCrypto behave cleanly offline, and provides

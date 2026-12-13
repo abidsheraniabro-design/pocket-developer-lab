@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — First-Class GitHub Integration */
+/* Quantum Lab — First-Class GitHub Integration */
 (() => {
   'use strict';
 
@@ -305,7 +305,7 @@
       const putRes = await ghRequest(`/repos/${owner}/${repo}/contents/${encodeURIComponent(first.path).replace(/%2F/g, '/')}`, {
         method: 'PUT',
         body: {
-          message: message || 'Initial commit from Pocket Developer Lab',
+          message: message || 'Initial commit from Quantum Lab',
           content: first.encoding === 'base64' ? first.content : encodeUtf8Base64(first.content),
           branch
         }
@@ -340,7 +340,7 @@
     const newCommit = await ghRequest(`/repos/${owner}/${repo}/git/commits`, {
       method: 'POST',
       body: {
-        message: message || 'Update from Pocket Developer Lab',
+        message: message || 'Update from Quantum Lab',
         tree: tree.sha,
         parents: [parentCommitSha]
       }

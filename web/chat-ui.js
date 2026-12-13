@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — safe Markdown renderer for chat messages */
+/* Quantum Lab — safe Markdown renderer for chat messages */
 (() => {
   'use strict';
 

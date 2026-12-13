@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — workspace (Phase 2) */
+/* Quantum Lab — workspace (Phase 2) */
 (() => {
   'use strict';
 
@@ -202,7 +202,7 @@
 </head>
 <body>
   <main class="card">
-    <p class="eyebrow">POCKET DEVELOPER LAB</p>
+    <p class="eyebrow">QUANTUM LAB</p>
     <h1>Hello from your pocket.</h1>
     <p class="muted">Edit <code>index.html</code>, then tap Preview to see the result instantly.</p>
     <button id="counter" type="button">Tapped 0 times</button>
@@ -382,7 +382,7 @@ Try changing the speed, colours or canvas size in \`game.js\`.
 app = FastAPI(title="My API")
 
 items = [
-    {"id": 1, "name": "Pocket Developer Lab"},
+    {"id": 1, "name": "Quantum Lab"},
 ]
 
 
@@ -452,7 +452,7 @@ def ask(prompt: str) -> str:
 
 
 if __name__ == "__main__":
-    print(ask("Say hello from Pocket Developer Lab in one sentence."))
+    print(ask("Say hello from Quantum Lab in one sentence."))
 `;
 
   const AI_README = `# AI starter
@@ -488,7 +488,7 @@ A small Python script. Real script execution inside the app arrives with the san
 
   const ANDROID_README = `# Android starter
 
-Source layout for a native Android app. Compiling arbitrary Android projects from inside the app lands in Phase 6; the Pocket Developer Lab shell itself is already built by GitHub Actions.
+Source layout for a native Android app. Compiling arbitrary Android projects from inside the app lands in Phase 6; the Quantum Lab shell itself is already built by GitHub Actions.
 
 Next step when the builder lands: configure the package name in the workspace menu and run a build.
 `;
@@ -504,7 +504,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            Text("Hello from Pocket Developer Lab")
+            Text("Hello from Quantum Lab")
         }
     }
 }

@@ -101,13 +101,13 @@
       <stop offset="100%" stop-color="#ffcf7a"/>
     </linearGradient>
 
-    <linearGradient id="qlFace" x1="0.05" y1="0" x2="0.95" y2="1">
-      <stop offset="0%" stop-color="#fff8d8"/>
-      <stop offset="18%" stop-color="#ffd479"/>
-      <stop offset="40%" stop-color="#f2a83e"/>
-      <stop offset="62%" stop-color="#c07a1e"/>
-      <stop offset="82%" stop-color="#8a4f10"/>
-      <stop offset="100%" stop-color="#5d3308"/>
+    <linearGradient id="qlFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe3a0"/>
+      <stop offset="12%" stop-color="#ffd479"/>
+      <stop offset="32%" stop-color="#e8a03a"/>
+      <stop offset="55%" stop-color="#c07a1e"/>
+      <stop offset="78%" stop-color="#8a4f10"/>
+      <stop offset="100%" stop-color="#5a3008"/>
     </linearGradient>
     <linearGradient id="qlRim" x1="0" y1="0" x2="0.4" y2="1">
       <stop offset="0%" stop-color="#d8fbff"/>
@@ -116,8 +116,8 @@
       <stop offset="100%" stop-color="#b06cff"/>
     </linearGradient>
     <linearGradient id="qlBlue" x1="0" y1="0" x2="0.9" y2="0.4">
-      <stop offset="0%" stop-color="#2fb8ff" stop-opacity="0.75"/>
-      <stop offset="38%" stop-color="#2fb8ff" stop-opacity="0.15"/>
+      <stop offset="0%" stop-color="#2fb8ff" stop-opacity="0.5"/>
+      <stop offset="38%" stop-color="#2fb8ff" stop-opacity="0.1"/>
       <stop offset="70%" stop-color="#2fb8ff" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="qlViolet" x1="0" y1="0.55" x2="0.15" y2="1">
@@ -188,13 +188,13 @@
     <circle cx="512" cy="820" r="220" fill="url(#magentaAura)"/>
 
     <!-- big dashed orbit rings around chip -->
-    <g fill="none">
-      <circle cx="512" cy="440" r="252" stroke="#2fd0ff" stroke-width="1.1" opacity="0.16" stroke-dasharray="3 9"/>
-      <circle cx="512" cy="440" r="232" stroke="#b06cff" stroke-width="1.4" opacity="0.20" stroke-dasharray="44 18"/>
-      <circle cx="512" cy="440" r="212" stroke="#ffd479" stroke-width="1" opacity="0.14" stroke-dasharray="2 7"/>
-      <path d="M512 188 a252 252 0 0 1 178 74" stroke="#4fd8ff" stroke-width="2.2" opacity="0.5"/>
-      <path d="M690 672 a252 252 0 0 1 -178 74" stroke="#b06cff" stroke-width="2.2" opacity="0.45"/>
-      <path d="M260 690 a252 252 0 0 1 -60 -150" stroke="#ffd479" stroke-width="1.8" opacity="0.35"/>
+      <g fill="none">
+      <circle cx="512" cy="440" r="252" stroke="#2fd0ff" stroke-width="1.2" opacity="0.24" stroke-dasharray="3 9"/>
+      <circle cx="512" cy="440" r="232" stroke="#b06cff" stroke-width="1.5" opacity="0.30" stroke-dasharray="44 18"/>
+      <circle cx="512" cy="440" r="212" stroke="#ffd479" stroke-width="1.1" opacity="0.20" stroke-dasharray="2 7"/>
+      <path d="M512 188 a252 252 0 0 1 178 74" stroke="#4fd8ff" stroke-width="2.4" opacity="0.6"/>
+      <path d="M690 672 a252 252 0 0 1 -178 74" stroke="#b06cff" stroke-width="2.4" opacity="0.55"/>
+      <path d="M260 690 a252 252 0 0 1 -60 -150" stroke="#ffd479" stroke-width="2" opacity="0.4"/>
     </g>
 
     <!-- ============ circuit traces: left ============ -->
@@ -369,6 +369,34 @@
       <rect x="374" y="302" width="276" height="276" rx="20" fill="none" stroke="#ffd479" stroke-width="1.2" opacity="0.55"/>
       <rect x="386" y="314" width="252" height="252" rx="16" fill="#05070e" stroke="#ffcf7a" stroke-width="1" opacity="0.4"/>
       <rect x="404" y="332" width="216" height="216" rx="10" fill="url(#dieGrad)" stroke="#4fd8ff" stroke-width="1.4" opacity="0.9"/>
+
+      <!-- die micro circuitry -->
+      <g fill="none" stroke="#2f8cff" stroke-width="1.1" opacity="0.28">
+        <path d="M414 344 H448 V366"/>
+        <path d="M414 380 H438 V402"/>
+        <path d="M610 344 H576 V366"/>
+        <path d="M610 380 H586 V402"/>
+        <path d="M414 494 H442 V472"/>
+        <path d="M610 494 H582 V472"/>
+        <path d="M414 526 H438 V508"/>
+        <path d="M610 526 H586 V508"/>
+      </g>
+      <g fill="none" stroke="#ffcf7a" stroke-width="0.9" opacity="0.22">
+        <path d="M414 410 H430 V432 H414"/>
+        <path d="M610 410 H594 V432 H610"/>
+        <path d="M414 458 H426 V480"/>
+        <path d="M610 458 H598 V480"/>
+        <path d="M466 344 V356"/>
+        <path d="M558 344 V356"/>
+        <path d="M466 524 V536"/>
+        <path d="M558 524 V536"/>
+      </g>
+      <g fill="#4fd8ff" opacity="0.35">
+        <circle cx="448" cy="366" r="1.8"/>
+        <circle cx="576" cy="366" r="1.8"/>
+        <circle cx="442" cy="472" r="1.8"/>
+        <circle cx="582" cy="472" r="1.8"/>
+      </g>
 
       <!-- corner brackets -->
       <g fill="none" stroke="#ffe6a0" stroke-width="3" opacity="0.95" stroke-linecap="round">
@@ -576,26 +604,26 @@
     <!-- ============ QL monogram ============ -->
     <g>
       <!-- glow behind -->
-      <g filter="url(#glowGold)" opacity="0.6">
+      <g filter="url(#glowGold)" opacity="0.42">
         <path fill="#ffb347" fill-rule="evenodd" d="M376 640 H494 L514 660 V730 L494 750 H376 L356 730 V660 Z M398 672 H472 L484 684 V706 L472 718 H398 L386 706 V684 Z"/>
-        <path fill="#ffb347" d="M492 712 L512 696 L552 736 L532 756 Z"/>
+        <path fill="#ffb347" d="M486 718 L502 704 L536 738 L520 752 Z"/>
         <path fill="#ffb347" d="M548 640 H592 V704 H660 L664 708 V750 H548 Z"/>
       </g>
-      <g filter="url(#glowPurple)" opacity="0.35">
+      <g filter="url(#glowPurple)" opacity="0.3">
         <path fill="#b06cff" d="M356 700 V730 L376 750 H494 L514 730 V710 L494 740 H376 L360 724 Z"/>
       </g>
 
       <!-- extrusion -->
       <g fill="#1c0f05" stroke="#6a3a08" stroke-width="2">
         <path fill-rule="evenodd" d="M382 650 H500 L520 670 V740 L500 760 H382 L362 740 V670 Z M404 682 H478 L490 694 V716 L478 728 H404 L392 716 V694 Z"/>
-        <path d="M498 722 L518 706 L558 746 L538 766 Z"/>
+        <path d="M492 728 L508 714 L542 748 L526 762 Z"/>
         <path d="M554 650 H598 V714 H666 L670 718 V760 H554 Z"/>
       </g>
 
       <!-- faces -->
       <g fill="url(#qlFace)" stroke="url(#qlRim)" stroke-width="2.2">
         <path fill-rule="evenodd" d="M376 640 H494 L514 660 V730 L494 750 H376 L356 730 V660 Z M398 672 H472 L484 684 V706 L472 718 H398 L386 706 V684 Z"/>
-        <path d="M492 712 L512 696 L552 736 L532 756 Z"/>
+        <path d="M486 718 L502 704 L536 738 L520 752 Z"/>
         <path d="M548 640 H592 V704 H660 L664 708 V750 H548 Z"/>
       </g>
 
@@ -603,12 +631,12 @@
       <g style="mix-blend-mode:screen">
         <g fill="url(#qlBlue)">
           <path fill-rule="evenodd" d="M376 640 H494 L514 660 V730 L494 750 H376 L356 730 V660 Z M398 672 H472 L484 684 V706 L472 718 H398 L386 706 V684 Z"/>
-          <path d="M492 712 L512 696 L552 736 L532 756 Z"/>
+          <path d="M486 718 L502 704 L536 738 L520 752 Z"/>
           <path d="M548 640 H592 V704 H660 L664 708 V750 H548 Z"/>
         </g>
         <g fill="url(#qlViolet)">
           <path fill-rule="evenodd" d="M376 640 H494 L514 660 V730 L494 750 H376 L356 730 V660 Z M398 672 H472 L484 684 V706 L472 718 H398 L386 706 V684 Z"/>
-          <path d="M492 712 L512 696 L552 736 L532 756 Z"/>
+          <path d="M486 718 L502 704 L536 738 L520 752 Z"/>
           <path d="M548 640 H592 V704 H660 L664 708 V750 H548 Z"/>
         </g>
       </g>
@@ -619,7 +647,7 @@
         <path d="M360 664 V724" opacity="0.4"/>
         <path d="M510 664 V700" opacity="0.35"/>
         <path d="M402 676 H468" opacity="0.6"/>
-        <path d="M492 712 L510 698"/>
+        <path d="M486 718 L500 704"/>
         <path d="M552 644 H588"/>
         <path d="M588 648 V700" opacity="0.55"/>
         <path d="M598 710 H656"/>
@@ -627,7 +655,7 @@
       <g fill="none" stroke="#b06cff" stroke-width="1.4" opacity="0.55">
         <path d="M360 730 V744 L378 752 H490"/>
         <path d="M552 748 H658"/>
-        <path d="M532 756 L548 740"/>
+        <path d="M520 752 L534 738"/>
       </g>
       <g fill="none" stroke="#8feaff" stroke-width="1.2" opacity="0.6">
         <path d="M488 708 l8 -8"/>
@@ -686,4 +714,6 @@
     <ellipse cx="686" cy="806" rx="30" ry="8" fill="#ffcf7a" opacity="0.35" transform="rotate(24 686 806)"/>
     <ellipse cx="430" cy="184" rx="40" ry="6" fill="#ffffff" opacity="0.25"/>
   </g>
+  <path d="M185 275 A150 150 0 0 1 275 185" fill="none" stroke="#eaffff" stroke-width="5.5" opacity="0.55" filter="url(#softMini)"/>
+  <path d="M839 749 A150 150 0 0 1 749 839" fill="none" stroke="#ffd479" stroke-width="5" opacity="0.4" filter="url(#softMini)"/>
 </svg>

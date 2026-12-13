@@ -278,7 +278,7 @@ final class LinuxInstaller {
                 + "alias ll='ls -alF'\n"
                 + "if [ -z \"$PDL_WELCOME\" ]; then\n"
                 + "  export PDL_WELCOME=1\n"
-                + "  printf '\\033[38;5;42mPocket Developer Lab\\033[0m · Ubuntu 24.04 · PRoot\\n'\n"
+                + "  printf '\\033[38;5;42mQuantum Lab\\033[0m · Ubuntu 24.04 · PRoot\\n'\n"
                 + "  printf '\\033[2mReal Linux on this device — no root, no Termux.\\033[0m\\n'\n"
                 + "  printf '\\033[2mProject files: /workspace · Try python3 --version, node -v, npm -v, apt update\\033[0m\\n'\n"
                 + "fi\n"

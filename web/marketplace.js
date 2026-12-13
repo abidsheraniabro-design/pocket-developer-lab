@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Plugins, Connectors, AI Skills & Tools Marketplace */
+/* Quantum Lab — Plugins, Connectors, AI Skills & Tools Marketplace */
 (() => {
   'use strict';
 

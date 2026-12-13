@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — AI Provider Marketplace & Unified Inference Client */
+/* Quantum Lab — AI Provider Marketplace & Unified Inference Client */
 (() => {
   'use strict';
 
@@ -641,7 +641,7 @@
     if (key) headers.Authorization = `Bearer ${key}`;
     if (providerId === 'openrouter') {
       headers['HTTP-Referer'] = 'https://abidsheraniabro-design.github.io/pocket-developer-lab/';
-      headers['X-Title'] = 'Pocket Developer Lab';
+      headers['X-Title'] = 'Quantum Lab';
     }
     return headers;
   }

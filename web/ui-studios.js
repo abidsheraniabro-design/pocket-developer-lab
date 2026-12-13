@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Interactive Studios UI (GitHub, Doctor, Terminal, APK, API, DB, Deploy, Marketplace) */
+/* Quantum Lab — Interactive Studios UI (GitHub, Doctor, Terminal, APK, API, DB, Deploy, Marketplace) */
 (() => {
   'use strict';
 
@@ -408,7 +408,7 @@
         try {
           try { await window.PDLGitHub.ghRequest(`/repos/${owner}/${repo}`); }
           catch (err) { if (err.status === 404) await window.PDLGitHub.createRepo({ name: repo, description: project?.name || repo, isPrivate: false, autoInit: true }); else throw err; }
-          await window.PDLGitHub.commitAndPushProject({ projectId: pid, owner, repo, branch, message: 'Initial push from Pocket Developer Lab' });
+          await window.PDLGitHub.commitAndPushProject({ projectId: pid, owner, repo, branch, message: 'Initial push from Quantum Lab' });
           toast(`Pushed to ${owner}/${repo}`);
           renderSync();
         } catch (err) {
@@ -423,7 +423,7 @@
         try {
           await window.PDLGitHub.commitAndPushProject({
             projectId: pid, owner: gh.owner, repo: gh.repo, branch: gh.branch,
-            message: $('#ghCommitMsg').value.trim() || 'Update from Pocket Developer Lab'
+            message: $('#ghCommitMsg').value.trim() || 'Update from Quantum Lab'
           });
           toast('Committed & pushed');
           renderSync();
@@ -714,7 +714,7 @@
         <button class="chip" data-tcmd="test">test</button>
         <button class="chip" data-tcmd="git status">git status</button>
       </div>
-      <div class="term-out" id="termOut"><div class="term-line info">Pocket Developer Lab sandbox ready. Type "help" for commands.</div></div>
+      <div class="term-out" id="termOut"><div class="term-line info">Quantum Lab sandbox ready. Type "help" for commands.</div></div>
       <form id="termForm" class="composer" style="border-top:0;padding-top:8px">
         <input id="termInput" placeholder="ls, node app.js, test, doctor, help…" autocomplete="off" spellcheck="false" style="flex:1;height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-family:var(--mono);font-size:12px" />
         <button class="send-btn" type="submit" aria-label="Run">▶</button>
@@ -1247,7 +1247,7 @@
       <div class="kv"><span>Current Plan</span><span style="color:var(--accent)">Free Forever ($0)</span></div>
       <div class="kv"><span>AI Requests (device)</span><span>${usage.requests}</span></div>
       <div class="kv"><span>Tokens Tracked</span><span>${(usage.promptTokens + usage.completionTokens).toLocaleString()}</span></div>
-      <div class="sheet-note">Pocket Developer Lab runs on $0 infrastructure: local IndexedDB, Android Keystore, GitHub Pages, GitHub Actions, and BYOK AI providers (with free tiers on Gemini, OpenRouter, GitHub Models, Hugging Face &amp; local Ollama). Paid Pro/Team cloud checkout is intentionally disabled in this free-only build.</div>
+      <div class="sheet-note">Quantum Lab runs on $0 infrastructure: local IndexedDB, Android Keystore, GitHub Pages, GitHub Actions, and BYOK AI providers (with free tiers on Gemini, OpenRouter, GitHub Models, Hugging Face &amp; local Ollama). Paid Pro/Team cloud checkout is intentionally disabled in this free-only build.</div>
     `);
   }
 

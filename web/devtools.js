@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — API Studio, Database Studio & Website Deployment Studio */
+/* Quantum Lab — API Studio, Database Studio & Website Deployment Studio */
 (() => {
   'use strict';
 
@@ -321,7 +321,7 @@
       await window.PDLGitHub.ghRequest(`/repos/${owner}/${repo}`);
     } catch (err) {
       if (err.status === 404) {
-        await window.PDLGitHub.createRepo({ name: repo, description: 'Deployed via Pocket Developer Lab', isPrivate: false, autoInit: true });
+        await window.PDLGitHub.createRepo({ name: repo, description: 'Deployed via Quantum Lab', isPrivate: false, autoInit: true });
       } else throw err;
     }
 
@@ -330,7 +330,7 @@
       owner,
       repo,
       branch,
-      message: 'Deploy site from Pocket Developer Lab'
+      message: 'Deploy site from Quantum Lab'
     });
 
     // Enable GitHub Pages if not already enabled

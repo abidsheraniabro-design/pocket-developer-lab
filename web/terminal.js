@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — xterm.js terminal + WebSocket execution backend */
+/* Quantum Lab — xterm.js terminal + WebSocket execution backend */
 (function () {
   'use strict';
 
@@ -290,7 +290,7 @@
 
   function banner() {
     write(
-      `${green('Pocket Developer Lab')} ${dim('Terminal · xterm.js')}\r\n` +
+      `${green('Quantum Lab')} ${dim('Terminal · xterm.js')}\r\n` +
       `${dim('Local project shell works offline. Type "linux" to run real Ubuntu 24.04 (bash, apt, python3, node, npm) on this device.')}\r\n` +
       `${dim('Type "help" for commands, "backend" to connect an optional WebSocket server.')}\r\n`
     );

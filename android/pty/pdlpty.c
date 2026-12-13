@@ -1,5 +1,5 @@
 /*
- * pdlpty — a tiny PTY proxy for Pocket Developer Lab.
+ * pdlpty — a tiny PTY proxy for Quantum Lab.
  *
  * The Android WebView owns the terminal UI (xterm.js). This helper gives the
  * guest Linux process a real PTY so bash, readline, colours, Python REPL and
@@ -14,7 +14,7 @@
  * Built for Android with:
  *   clang -O2 -fPIE -pie -o libpdlpty.so pdlpty.c
  *
- * This file is part of Pocket Developer Lab and is distributed under the MIT
+ * This file is part of Quantum Lab and is distributed under the MIT
  * licence. PRoot itself is GPLv2; see third-party notices in the app.
  */
 #define _GNU_SOURCE

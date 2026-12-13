@@ -1,6 +1,6 @@
 # Third-party notices
 
-Pocket Developer Lab is MIT-licensed (see [LICENSE](LICENSE)). The Android APK
+Quantum Lab is MIT-licensed (see [LICENSE](LICENSE)). The Android APK
 also bundles the components below. They keep their own licenses, and this file
 records where they come from and what they require. The bootstrap is unpacked
 into app-private storage on first launch; nothing is installed system-wide.

@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Encrypted Vault, History, Diff & Audit Log */
+/* Quantum Lab — Encrypted Vault, History, Diff & Audit Log */
 (() => {
   'use strict';
 

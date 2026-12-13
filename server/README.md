@@ -1,6 +1,6 @@
 # Terminal backend
 
-A real command-execution server for the Pocket Developer Lab **Terminal** tab.
+A real command-execution server for the Quantum Lab **Terminal** tab.
 It is a single dependency-free Node script: it speaks WebSocket, runs allowed
 commands in a workspace, and streams stdout/stderr back to xterm.js.
 

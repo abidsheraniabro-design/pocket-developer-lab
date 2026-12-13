@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Project Doctor, Static Scanner & Sandboxed Terminal */
+/* Quantum Lab — Project Doctor, Static Scanner & Sandboxed Terminal */
 (() => {
   'use strict';
 

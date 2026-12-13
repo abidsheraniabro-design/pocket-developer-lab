@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Real Android APK & AAB Builder (Gradle + GitHub Actions) */
+/* Quantum Lab — Real Android APK & AAB Builder (Gradle + GitHub Actions) */
 (() => {
   'use strict';
 
@@ -341,7 +341,7 @@ ${wantAab ? `      - name: Build App Bundle (AAB)
           GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view apk-latest >/dev/null 2>&1; then
-            gh release create apk-latest --title "${appName.replace(/"/g, '')} — APK" --notes "Built with Pocket Developer Lab + Gradle 8.7"
+            gh release create apk-latest --title "${appName.replace(/"/g, '')} — APK" --notes "Built with Quantum Lab + Gradle 8.7"
           fi
           gh release upload apk-latest dist/* --clobber
 `
@@ -365,7 +365,7 @@ ${wantAab ? `      - name: Build App Bundle (AAB)
       if (err.status === 404) {
         await window.PDLGitHub.createRepo({
           name: repo,
-          description: `${config.appName || repo} — Android APK built by Pocket Developer Lab`,
+          description: `${config.appName || repo} — Android APK built by Quantum Lab`,
           isPrivate: false,
           autoInit: true
         });

@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Four-Agent Collaboration & Diff Approval Engine */
+/* Quantum Lab — Four-Agent Collaboration & Diff Approval Engine */
 (() => {
   'use strict';
 
@@ -10,7 +10,7 @@
       icon: 'code',
       role: 'Architecture, stack choices, file structure, task breakdown',
       systemPrompt:
-        'You are Architect AI inside Pocket Developer Lab. Understand user requirements, design clean modular architecture, pick the best lightweight/free stack, break down tasks clearly, and specify exact file paths to create or update. Be concise and concrete.'
+        'You are Architect AI inside Quantum Lab. Understand user requirements, design clean modular architecture, pick the best lightweight/free stack, break down tasks clearly, and specify exact file paths to create or update. Be concise and concrete.'
     },
     {
       id: 'developer',
@@ -19,7 +19,7 @@
       icon: 'terminal',
       role: 'Writes complete production code across frontend, backend, mobile & scripts',
       systemPrompt:
-        'You are Developer AI inside Pocket Developer Lab. Write complete, production-quality, runnable code — never placeholders or stubs. Whenever you create or modify a file, output the complete file inside a fenced code block tagged with `file:relative/path.ext` like:\n```file:index.html\n...\n```\nExplain changes briefly outside the code blocks.'
+        'You are Developer AI inside Quantum Lab. Write complete, production-quality, runnable code — never placeholders or stubs. Whenever you create or modify a file, output the complete file inside a fenced code block tagged with `file:relative/path.ext` like:\n```file:index.html\n...\n```\nExplain changes briefly outside the code blocks.'
     },
     {
       id: 'debugger',
@@ -28,7 +28,7 @@
       icon: 'bug',
       role: 'Detects bugs, stack traces, security vulnerabilities and performance issues',
       systemPrompt:
-        'You are Debugger AI inside Pocket Developer Lab. Inspect the codebase and recent proposals for syntax errors, runtime edge cases, XSS/injection/secret leaks, broken paths, and performance issues. If a fix is needed, provide the corrected complete file inside a ```file:relative/path.ext``` block.'
+        'You are Debugger AI inside Quantum Lab. Inspect the codebase and recent proposals for syntax errors, runtime edge cases, XSS/injection/secret leaks, broken paths, and performance issues. If a fix is needed, provide the corrected complete file inside a ```file:relative/path.ext``` block.'
     },
     {
       id: 'tester',
@@ -37,7 +37,7 @@
       icon: 'flask',
       role: 'Writes tests, validates builds, reviews quality and requirement coverage',
       systemPrompt:
-        'You are Tester & Reviewer AI inside Pocket Developer Lab. Verify requirements are met, check edge cases, review code quality, and write runnable tests (for JS projects, write `tests/app.test.js` using simple `test(name, fn)` and `assert(cond, msg)` inside a ```file:tests/app.test.js``` block so the built-in test runner can execute them).'
+        'You are Tester & Reviewer AI inside Quantum Lab. Verify requirements are met, check edge cases, review code quality, and write runnable tests (for JS projects, write `tests/app.test.js` using simple `test(name, fn)` and `assert(cond, msg)` inside a ```file:tests/app.test.js``` block so the built-in test runner can execute them).'
     }
   ];
 
@@ -340,7 +340,7 @@
       providerId: target.providerId,
       model: target.model,
       system:
-        'You are Pocket Developer Lab scaffolding engine. Generate a complete, clean, runnable project matching the requested category and description. Output every file in a fenced block tagged `file:relative/path.ext`. Include a concise README.md.',
+        'You are Quantum Lab scaffolding engine. Generate a complete, clean, runnable project matching the requested category and description. Output every file in a fenced block tagged `file:relative/path.ext`. Include a concise README.md.',
       messages: [{
         role: 'user',
         content: `Project name: ${project.name}\nCategory: ${project.type}\nRequirements:\n${promptText}`

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Pocket Developer Lab — Terminal execution backend.
+ * Quantum Lab — Terminal execution backend.
  *
  * A dependency-free WebSocket server that runs real commands (git, npm, node,
  * python3, …) inside a configurable workspace and streams their output back.
@@ -471,7 +471,7 @@ server.on('upgrade', (req, socket) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Pocket Developer Lab terminal backend`);
+  console.log(`Quantum Lab terminal backend`);
   console.log(`  ws://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/term`);
   console.log(`  workspace: ${ROOT}`);
   console.log(`  auth token: ${TOKEN.slice(0, 4)}…${TOKEN.slice(-4)} (from PDL_TERM_TOKEN)`);

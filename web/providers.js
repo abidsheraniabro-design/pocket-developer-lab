@@ -5,7 +5,11 @@
   const CONFIG_KEY = 'pdl.providers.config.v1';
   const USAGE_KEY = 'pdl.providers.usage.v1';
   const AGENT_MAP_KEY = 'pdl.agents.routing.v1';
+  const CHAT_MODEL_KEY = 'pdl.chat.model.v1';
 
+  /* Every provider below is a real, documented API endpoint.
+     "free" means the provider documents a no-cost tier or free routes;
+     it never means a key is included. Users bring their own key. */
   const PROVIDERS = [
     {
       id: 'gemini',
@@ -15,11 +19,12 @@
       requiresKey: true,
       keyPlaceholder: 'AIza…',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      pricing: 'Free tier (rate-limited) via Google AI Studio; pay-as-you-go for higher limits',
-      rateLimits: 'Free: ~15 RPM / 1M TPM (varies by model)',
-      capabilities: ['code', 'reasoning', 'vision', 'long-context'],
+      pricing: 'Free tier through Google AI Studio with per-minute/day limits; paid tier optional.',
+      rateLimits: 'Free tier: ~10–15 RPM and daily request caps (model dependent)',
+      capabilities: ['code', 'reasoning', 'vision', 'long-context', 'streaming'],
       models: [
         { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', ctx: '1M', free: true },
+        { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', ctx: '1M', free: true },
         { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', ctx: '1M', free: true },
         { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', ctx: '1M', free: false }
       ],
@@ -33,32 +38,94 @@
       requiresKey: true,
       keyPlaceholder: 'sk-or-v1-…',
       baseUrl: 'https://openrouter.ai/api/v1',
-      pricing: '$0 on :free routes; credits required for paid frontier models',
-      rateLimits: 'Free routes: ~20 RPM / 200 RPD',
-      capabilities: ['code', 'reasoning', 'multi-model'],
+      pricing: 'Many models cost $0 on :free routes. Paid frontier models need credits.',
+      rateLimits: 'Free routes: ~20 requests/min, daily cap (account dependent)',
+      capabilities: ['code', 'reasoning', 'multi-model', 'streaming'],
       models: [
-        { id: 'qwen/qwen-2.5-coder-32b-instruct:free', label: 'Qwen 2.5 Coder 32B (free)', ctx: '32k', free: true },
-        { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B (free)', ctx: '128k', free: true },
-        { id: 'deepseek/deepseek-r1:free', label: 'DeepSeek R1 (free)', ctx: '64k', free: true },
-        { id: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet (paid)', ctx: '200k', free: false },
-        { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini (paid)', ctx: '128k', free: false }
+        { id: 'deepseek/deepseek-r1-0528:free', label: 'DeepSeek R1 0528 (free)', ctx: '164k', free: true, reasoning: true },
+        { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3 0324 (free)', ctx: '164k', free: true },
+        { id: 'qwen/qwen3-coder:free', label: 'Qwen3 Coder (free)', ctx: '262k', free: true },
+        { id: 'meta-llama/llama-4-maverick:free', label: 'Llama 4 Maverick (free)', ctx: '128k', free: true },
+        { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B (free)', ctx: '96k', free: true },
+        { id: 'mistralai/mistral-small-3.2-24b-instruct:free', label: 'Mistral Small 3.2 (free)', ctx: '128k', free: true },
+        { id: 'moonshotai/kimi-k2:free', label: 'Kimi K2 (free)', ctx: '256k', free: true },
+        { id: 'z-ai/glm-4.5-air:free', label: 'GLM 4.5 Air (free)', ctx: '128k', free: true },
+        { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4 (paid)', ctx: '200k', free: false },
+        { id: 'openai/gpt-4.1-mini', label: 'GPT-4.1 mini (paid)', ctx: '1M', free: false }
       ],
       docsUrl: 'https://openrouter.ai/keys'
+    },
+    {
+      id: 'groq',
+      name: 'Groq',
+      tier: 'free',
+      tierLabel: 'free tier',
+      requiresKey: true,
+      keyPlaceholder: 'gsk_…',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      pricing: 'Free developer tier with generous tokens/day; paid on-demand available.',
+      rateLimits: 'Free tier: per-minute + daily token caps per model',
+      capabilities: ['fast', 'code', 'reasoning', 'streaming'],
+      models: [
+        { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile', ctx: '128k', free: true },
+        { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', ctx: '128k', free: true },
+        { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', ctx: '128k', free: true, reasoning: true },
+        { id: 'qwen/qwen3-32b', label: 'Qwen3 32B', ctx: '128k', free: true, reasoning: true },
+        { id: 'moonshotai/kimi-k2-instruct', label: 'Kimi K2 Instruct', ctx: '256k', free: true }
+      ],
+      docsUrl: 'https://console.groq.com/keys'
+    },
+    {
+      id: 'cerebras',
+      name: 'Cerebras',
+      tier: 'free',
+      tierLabel: 'free tier',
+      requiresKey: true,
+      keyPlaceholder: 'csk-…',
+      baseUrl: 'https://api.cerebras.ai/v1',
+      pricing: 'Free developer tier with daily token allowance; paid tiers optional.',
+      rateLimits: 'Free: tokens/day cap, requests/min limit',
+      capabilities: ['very-fast', 'code', 'reasoning', 'streaming'],
+      models: [
+        { id: 'llama-3.3-70b', label: 'Llama 3.3 70B', ctx: '128k', free: true },
+        { id: 'qwen-3-32b', label: 'Qwen 3 32B', ctx: '128k', free: true, reasoning: true },
+        { id: 'gpt-oss-120b', label: 'GPT-OSS 120B', ctx: '128k', free: true, reasoning: true }
+      ],
+      docsUrl: 'https://cloud.cerebras.ai/'
+    },
+    {
+      id: 'mistral',
+      name: 'Mistral AI',
+      tier: 'free',
+      tierLabel: 'free tier',
+      requiresKey: true,
+      keyPlaceholder: '…',
+      baseUrl: 'https://api.mistral.ai/v1',
+      pricing: 'Free experiment tier on la Plateforme; paid for production scale.',
+      rateLimits: 'Free tier: 1 request/second, monthly token cap',
+      capabilities: ['code', 'europe', 'streaming'],
+      models: [
+        { id: 'mistral-small-latest', label: 'Mistral Small', ctx: '128k', free: true },
+        { id: 'open-mistral-nemo', label: 'Mistral Nemo', ctx: '128k', free: true },
+        { id: 'codestral-latest', label: 'Codestral', ctx: '256k', free: false }
+      ],
+      docsUrl: 'https://console.mistral.ai/api-keys/'
     },
     {
       id: 'github-models',
       name: 'GitHub Models',
       tier: 'free',
-      tierLabel: 'free tier',
+      tierLabel: 'free with GitHub',
       requiresKey: true,
       keyPlaceholder: 'ghp_… or github_pat_…',
       baseUrl: 'https://models.inference.ai.azure.com',
-      pricing: 'Free tier included with GitHub account (PAT with models:read)',
-      rateLimits: 'Free tier: daily & per-minute token caps by model',
+      pricing: 'Free tier included with a GitHub account (PAT needs models:read).',
+      rateLimits: 'Free: per-minute and daily token caps by model',
       capabilities: ['code', 'reasoning', 'free-with-github'],
       models: [
         { id: 'gpt-4o-mini', label: 'GPT-4o mini', ctx: '128k', free: true },
-        { id: 'DeepSeek-R1', label: 'DeepSeek R1', ctx: '64k', free: true },
+        { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini', ctx: '1M', free: true },
+        { id: 'DeepSeek-R1', label: 'DeepSeek R1', ctx: '64k', free: true, reasoning: true },
         { id: 'Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B', ctx: '128k', free: true },
         { id: 'Codestral-2501', label: 'Codestral 2501', ctx: '256k', free: true }
       ],
@@ -68,18 +135,145 @@
       id: 'huggingface',
       name: 'Hugging Face',
       tier: 'free',
-      tierLabel: 'free tier',
+      tierLabel: 'free credits',
       requiresKey: true,
       keyPlaceholder: 'hf_…',
       baseUrl: 'https://router.huggingface.co/v1',
-      pricing: 'Free monthly inference credits on Hugging Face account; Pro for higher limits',
-      rateLimits: 'Free: shared rate limits',
-      capabilities: ['open-weights', 'code'],
+      pricing: 'Free monthly inference credits; PRO for more.',
+      rateLimits: 'Shared free-tier limits',
+      capabilities: ['open-weights', 'code', 'streaming'],
       models: [
-        { id: 'Qwen/Qwen2.5-Coder-32B-Instruct', label: 'Qwen2.5-Coder 32B', ctx: '32k', free: true },
-        { id: 'meta-llama/Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B', ctx: '128k', free: true }
+        { id: 'Qwen/Qwen2.5-Coder-32B-Instruct', label: 'Qwen2.5 Coder 32B', ctx: '32k', free: true },
+        { id: 'meta-llama/Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B', ctx: '128k', free: true },
+        { id: 'deepseek-ai/DeepSeek-R1', label: 'DeepSeek R1', ctx: '64k', free: true, reasoning: true }
       ],
       docsUrl: 'https://huggingface.co/settings/tokens'
+    },
+    {
+      id: 'together',
+      name: 'Together AI',
+      tier: 'free',
+      tierLabel: 'free models',
+      requiresKey: true,
+      keyPlaceholder: '…',
+      baseUrl: 'https://api.together.xyz/v1',
+      pricing: 'Several "-Free" models cost $0 with rate limits; paid models otherwise.',
+      rateLimits: 'Free models: low requests/min',
+      capabilities: ['open-weights', 'code', 'streaming'],
+      models: [
+        { id: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', label: 'Llama 3.3 70B Free', ctx: '128k', free: true },
+        { id: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free', label: 'DeepSeek R1 Distill 70B Free', ctx: '128k', free: true, reasoning: true },
+        { id: 'meta-llama/Llama-Vision-Free', label: 'Llama Vision Free', ctx: '128k', free: true }
+      ],
+      docsUrl: 'https://api.together.ai/settings/api-keys'
+    },
+    {
+      id: 'sambanova',
+      name: 'SambaNova',
+      tier: 'free',
+      tierLabel: 'free tier',
+      requiresKey: true,
+      keyPlaceholder: '…',
+      baseUrl: 'https://api.sambanova.ai/v1',
+      pricing: 'Free developer tier with rate limits; enterprise for scale.',
+      rateLimits: 'Free: requests/min and tokens/day',
+      capabilities: ['fast', 'open-weights', 'streaming'],
+      models: [
+        { id: 'Meta-Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B', ctx: '128k', free: true },
+        { id: 'DeepSeek-R1', label: 'DeepSeek R1', ctx: '64k', free: true, reasoning: true },
+        { id: 'Qwen2.5-Coder-32B-Instruct', label: 'Qwen2.5 Coder 32B', ctx: '32k', free: true }
+      ],
+      docsUrl: 'https://cloud.sambanova.ai/apis'
+    },
+    {
+      id: 'nvidia',
+      name: 'NVIDIA NIM',
+      tier: 'free',
+      tierLabel: 'free credits',
+      requiresKey: true,
+      keyPlaceholder: 'nvapi-…',
+      baseUrl: 'https://integrate.api.nvidia.com/v1',
+      pricing: 'Free API credits for developers; enterprise licensing beyond that.',
+      rateLimits: 'Credit based',
+      capabilities: ['open-weights', 'code', 'streaming'],
+      models: [
+        { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B', ctx: '128k', free: true },
+        { id: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1', ctx: '64k', free: true, reasoning: true },
+        { id: 'qwen/qwen2.5-coder-32b-instruct', label: 'Qwen2.5 Coder 32B', ctx: '32k', free: true }
+      ],
+      docsUrl: 'https://build.nvidia.com/'
+    },
+    {
+      id: 'cloudflare',
+      name: 'Cloudflare Workers AI',
+      tier: 'free',
+      tierLabel: 'free daily',
+      requiresKey: true,
+      hasCustomUrl: true,
+      keyPlaceholder: 'API token',
+      baseUrl: 'https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1',
+      pricing: 'Free daily neuron allowance per account.',
+      rateLimits: 'Free: daily neuron allocation',
+      capabilities: ['edge', 'open-weights', 'streaming'],
+      models: [
+        { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B (fast)', ctx: '24k', free: true },
+        { id: '@cf/qwen/qwen2.5-coder-32b-instruct', label: 'Qwen2.5 Coder 32B', ctx: '32k', free: true },
+        { id: '@cf/meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B', ctx: '8k', free: true }
+      ],
+      docsUrl: 'https://dash.cloudflare.com/profile/api-tokens'
+    },
+    {
+      id: 'ollama',
+      name: 'Ollama (Local)',
+      tier: 'local',
+      tierLabel: 'local · $0',
+      requiresKey: false,
+      hasCustomUrl: true,
+      keyPlaceholder: '(optional token)',
+      baseUrl: 'http://127.0.0.1:11434',
+      pricing: 'Runs on your own phone/LAN server — no cost, no account.',
+      rateLimits: 'Hardware limited only',
+      capabilities: ['offline', 'private', 'code', 'streaming'],
+      models: [
+        { id: 'qwen2.5-coder:7b', label: 'qwen2.5-coder:7b', ctx: '32k', free: true },
+        { id: 'llama3.2:3b', label: 'llama3.2:3b', ctx: '128k', free: true },
+        { id: 'deepseek-coder-v2', label: 'deepseek-coder-v2', ctx: '64k', free: true }
+      ],
+      docsUrl: 'https://ollama.com/'
+    },
+    {
+      id: 'lmstudio',
+      name: 'LM Studio (Local)',
+      tier: 'local',
+      tierLabel: 'local · $0',
+      requiresKey: false,
+      hasCustomUrl: true,
+      keyPlaceholder: '(optional token)',
+      baseUrl: 'http://127.0.0.1:1234/v1',
+      pricing: 'Local OpenAI-compatible server; free on your own hardware.',
+      rateLimits: 'Hardware limited only',
+      capabilities: ['offline', 'private', 'streaming'],
+      models: [
+        { id: 'local-model', label: 'Loaded model (server default)', ctx: 'varies', free: true }
+      ],
+      docsUrl: 'https://lmstudio.ai/docs/api/openai-api'
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode Server',
+      tier: 'local',
+      tierLabel: 'BYO endpoint',
+      requiresKey: false,
+      hasCustomUrl: true,
+      keyPlaceholder: '(optional bearer token)',
+      baseUrl: 'http://127.0.0.1:4096/v1',
+      pricing: 'Connects only to your running OpenCode / compatible server.',
+      rateLimits: 'Depends on underlying provider',
+      capabilities: ['agentic', 'local-cli-bridge', 'streaming'],
+      models: [
+        { id: 'default', label: 'Server default model', ctx: 'varies', free: true }
+      ],
+      docsUrl: 'https://opencode.ai/docs'
     },
     {
       id: 'deepseek',
@@ -89,12 +283,12 @@
       requiresKey: true,
       keyPlaceholder: 'sk-…',
       baseUrl: 'https://api.deepseek.com',
-      pricing: 'Paid API ($0.14–$0.55 / 1M tokens); no free permanent API tier',
-      rateLimits: 'Dynamic based on account balance',
-      capabilities: ['code', 'reasoning', 'fim'],
+      pricing: 'Paid API (~$0.14–$0.55 / 1M tokens). No permanent free API tier.',
+      rateLimits: 'Dynamic based on balance',
+      capabilities: ['code', 'reasoning', 'streaming'],
       models: [
         { id: 'deepseek-chat', label: 'DeepSeek V3 (chat)', ctx: '64k', free: false },
-        { id: 'deepseek-reasoner', label: 'DeepSeek R1 (reasoner)', ctx: '64k', free: false }
+        { id: 'deepseek-reasoner', label: 'DeepSeek R1 (reasoner)', ctx: '64k', free: false, reasoning: true }
       ],
       docsUrl: 'https://platform.deepseek.com/api_keys'
     },
@@ -106,9 +300,9 @@
       requiresKey: true,
       keyPlaceholder: 'sk-…',
       baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-      pricing: 'Pay-as-you-go (new account promo credits may apply)',
+      pricing: 'Pay-as-you-go; new accounts may receive trial quota.',
       rateLimits: 'Account tier based',
-      capabilities: ['code', 'multilingual'],
+      capabilities: ['code', 'multilingual', 'streaming'],
       models: [
         { id: 'qwen-coder-plus', label: 'Qwen Coder Plus', ctx: '128k', free: false },
         { id: 'qwen-plus', label: 'Qwen Plus', ctx: '128k', free: false },
@@ -117,71 +311,36 @@
       docsUrl: 'https://dashscope.console.aliyun.com/'
     },
     {
-      id: 'ollama',
-      name: 'Ollama (Local)',
-      tier: 'local',
-      tierLabel: 'local · $0',
-      requiresKey: false,
-      hasCustomUrl: true,
-      keyPlaceholder: '(optional token)',
-      baseUrl: 'http://127.0.0.1:11434',
-      pricing: '100% free — runs on your own device or LAN Ollama server',
-      rateLimits: 'Hardware limited only',
-      capabilities: ['offline', 'private', 'code'],
-      models: [
-        { id: 'qwen2.5-coder:7b', label: 'qwen2.5-coder:7b', ctx: '32k', free: true },
-        { id: 'llama3.2:3b', label: 'llama3.2:3b', ctx: '128k', free: true },
-        { id: 'deepseek-coder-v2', label: 'deepseek-coder-v2', ctx: '64k', free: true }
-      ],
-      docsUrl: 'https://ollama.com/'
-    },
-    {
-      id: 'opencode',
-      name: 'OpenCode Server',
-      tier: 'local',
-      tierLabel: 'BYO endpoint',
-      requiresKey: false,
-      hasCustomUrl: true,
-      keyPlaceholder: '(optional bearer token)',
-      baseUrl: 'http://127.0.0.1:4096/v1',
-      pricing: 'Connects only to your running OpenCode / compatible server endpoint',
-      rateLimits: 'Depends on underlying provider',
-      capabilities: ['agentic', 'local-cli-bridge'],
-      models: [
-        { id: 'default', label: 'Server default model', ctx: 'varies', free: true }
-      ],
-      docsUrl: 'https://opencode.ai/docs'
-    },
-    {
       id: 'antigravity',
-      name: 'Google Antigravity',
-      tier: 'paid',
-      tierLabel: 'endpoint BYOK',
+      name: 'Google Gemini (OpenAI compat)',
+      tier: 'free',
+      tierLabel: 'free tier',
       requiresKey: true,
       hasCustomUrl: true,
-      keyPlaceholder: 'API / gateway key',
+      keyPlaceholder: 'AIza…',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      pricing: 'Requires your authenticated Antigravity/Gemini API gateway or key; never marked connected without verification',
-      rateLimits: 'Provider enforced',
-      capabilities: ['code', 'reasoning', 'extension-api'],
+      pricing: 'Same Gemini free tier, using the OpenAI-compatible endpoint.',
+      rateLimits: 'Free tier rate limits apply',
+      capabilities: ['code', 'reasoning', 'openai-compatible', 'streaming'],
       models: [
-        { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (OpenAI compat)', ctx: '1M', free: true },
-        { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (OpenAI compat)', ctx: '1M', free: false }
+        { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', ctx: '1M', free: true },
+        { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', ctx: '1M', free: true },
+        { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', ctx: '1M', free: false }
       ],
       docsUrl: 'https://ai.google.dev/gemini-api/docs/openai'
     },
     {
       id: 'custom-openai',
-      name: 'Custom OpenAI API',
+      name: 'Custom OpenAI-compatible',
       tier: 'local',
       tierLabel: 'custom',
       requiresKey: false,
       hasCustomUrl: true,
       keyPlaceholder: 'sk-… (optional)',
       baseUrl: 'https://api.openai.com/v1',
-      pricing: 'Depends on your chosen compatible endpoint',
+      pricing: 'Whatever your endpoint charges.',
       rateLimits: 'Endpoint dependent',
-      capabilities: ['openai-compatible'],
+      capabilities: ['openai-compatible', 'streaming'],
       models: [
         { id: 'gpt-4o-mini', label: 'gpt-4o-mini (or custom)', ctx: '128k', free: false }
       ],
@@ -191,8 +350,8 @@
 
   const DEFAULT_AGENT_ROUTING = {
     architect: { provider: 'gemini', model: 'gemini-2.5-flash' },
-    developer: { provider: 'openrouter', model: 'qwen/qwen-2.5-coder-32b-instruct:free' },
-    debugger: { provider: 'gemini', model: 'gemini-2.0-flash' },
+    developer: { provider: 'openrouter', model: 'qwen/qwen3-coder:free' },
+    debugger: { provider: 'gemini', model: 'gemini-2.5-flash' },
     tester: { provider: 'github-models', model: 'gpt-4o-mini' }
   };
 
@@ -238,10 +397,10 @@
         developer: { ...DEFAULT_AGENT_ROUTING.developer, ...(raw.developer || {}) },
         debugger: { ...DEFAULT_AGENT_ROUTING.debugger, ...(raw.debugger || {}) },
         tester: { ...DEFAULT_AGENT_ROUTING.tester, ...(raw.tester || {}) },
-        fallbackOrder: Array.isArray(raw.fallbackOrder) ? raw.fallbackOrder : ['gemini', 'openrouter', 'github-models', 'ollama']
+        fallbackOrder: Array.isArray(raw.fallbackOrder) ? raw.fallbackOrder : ['gemini', 'openrouter', 'groq', 'github-models', 'ollama']
       };
     } catch {
-      return { ...DEFAULT_AGENT_ROUTING, fallbackOrder: ['gemini', 'openrouter', 'github-models', 'ollama'] };
+      return { ...DEFAULT_AGENT_ROUTING, fallbackOrder: ['gemini', 'openrouter', 'groq', 'github-models', 'ollama'] };
     }
   }
 
@@ -279,6 +438,38 @@
   async function hasApiKey(providerId) {
     return window.PDLVault.hasSecret(secretKeyName(providerId));
   }
+
+  /* ---------------- chat model choice ---------------- */
+
+  function getChatModel() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_MODEL_KEY) || 'null');
+      if (saved && saved.providerId && saved.model) return saved;
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  function saveChatModel(providerId, model) {
+    const value = { providerId, model };
+    try { localStorage.setItem(CHAT_MODEL_KEY, JSON.stringify(value)); } catch { /* ignore */ }
+    return value;
+  }
+
+  async function resolveChatTarget() {
+    const saved = getChatModel();
+    if (saved) {
+      const st = getProviderState(saved.providerId);
+      if (st && st.connected) return saved;
+    }
+    const connected = await getConnectedProviders();
+    if (!connected.length) return null;
+    const preferred = connected.find((p) => p.tier === 'free') || connected[0];
+    const meta = getProviderMeta(preferred.id);
+    const freeModel = (meta.models || []).find((m) => m.free) || meta.models[0];
+    return { providerId: preferred.id, model: freeModel?.id || '' };
+  }
+
+  /* ---------------- connection test ---------------- */
 
   async function testConnection(providerId, overrideModel = null) {
     const state = getProviderState(providerId);
@@ -320,6 +511,131 @@
     }
   }
 
+  /* ---------------- model discovery ---------------- */
+
+  async function listModels(providerId) {
+    const state = getProviderState(providerId);
+    if (!state) throw new Error('Unknown provider');
+    const key = await getApiKey(providerId);
+    if (state.requiresKey && !key) throw new Error('Add the API key first');
+    const base = state.baseUrl.replace(/\/+$/, '');
+
+    let res;
+    if (providerId === 'gemini') {
+      res = await window.PDLVault.httpFetch(`${base}/models?key=${encodeURIComponent(key)}&pageSize=200`, {});
+    } else if (providerId === 'ollama') {
+      res = await window.PDLVault.httpFetch(`${base}/api/tags`, {});
+    } else {
+      const headers = {};
+      if (key) headers.Authorization = `Bearer ${key}`;
+      res = await window.PDLVault.httpFetch(`${base}/models`, { headers });
+    }
+
+    const json = safeJson(res.body);
+    if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`);
+    const ids = [];
+    if (Array.isArray(json?.data)) {
+      for (const item of json.data) if (item && item.id) ids.push(item.id);
+    } else if (Array.isArray(json?.models)) {
+      for (const item of json.models) {
+        if (!item) continue;
+        if (item.name && item.supportedGenerationMethods && !item.supportedGenerationMethods.includes('generateContent')) continue;
+        const id = item.name ? String(item.name).replace(/^models\//, '') : item.id;
+        if (id) ids.push(id);
+      }
+    }
+    ids.sort((a, b) => a.localeCompare(b));
+    return ids;
+  }
+
+  /* ---------------- shared helpers ---------------- */
+
+  function prepare(providerId, messages, system) {
+    const safeSystem = window.PDLVault.redactSecrets(system);
+    const safeMessages = messages.map((m) => ({
+      role: m.role,
+      content: window.PDLVault.redactSecrets(m.content)
+    }));
+    return { safeSystem, safeMessages };
+  }
+
+  function streamHeaders(providerId, key, extra = {}) {
+    const headers = { 'Content-Type': 'application/json', ...extra };
+    if (key) headers.Authorization = `Bearer ${key}`;
+    if (providerId === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://abidsheraniabro-design.github.io/pocket-developer-lab/';
+      headers['X-Title'] = 'Pocket Developer Lab';
+    }
+    return headers;
+  }
+
+  async function readSSE(response, onData, signal) {
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      const text = await response.text();
+      return { fallbackText: text };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let doneStream = false;
+    while (!doneStream) {
+      if (signal && signal.aborted) {
+        try { await reader.cancel(); } catch { /* ignore */ }
+        throw abortError();
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index;
+      while ((index = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, index).trim();
+        buffer = buffer.slice(index + 1);
+        if (!line || line.startsWith(':')) continue;
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data) continue;
+        if (data === '[DONE]') { doneStream = true; break; }
+        try { onData(JSON.parse(data)); } catch { /* ignore malformed keepalive */ }
+      }
+    }
+    return {};
+  }
+
+  async function readNDJSON(response, onData, signal) {
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      const text = await response.text();
+      return { fallbackText: text };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      if (signal && signal.aborted) {
+        try { await reader.cancel(); } catch { /* ignore */ }
+        throw abortError();
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index;
+      while ((index = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, index).trim();
+        buffer = buffer.slice(index + 1);
+        if (!line) continue;
+        try { onData(JSON.parse(line)); } catch { /* ignore */ }
+      }
+    }
+    return {};
+  }
+
+  function abortError() {
+    const err = new Error('Generation stopped');
+    err.name = 'AbortError';
+    return err;
+  }
+
+  /* ---------------- non-streaming ---------------- */
+
   async function callSingleProvider({ providerId, model, messages, system = '', maxTokens = 2048, temperature = 0.25 }) {
     const state = getProviderState(providerId);
     if (!state) throw new Error(`Unknown provider: ${providerId}`);
@@ -329,13 +645,7 @@
     }
     const modelId = model || state.customModel || state.models[0]?.id;
     const base = state.baseUrl.replace(/\/+$/, '');
-
-    // Redact any accidental secret patterns from prompt content
-    const safeSystem = window.PDLVault.redactSecrets(system);
-    const safeMessages = messages.map((m) => ({
-      role: m.role,
-      content: window.PDLVault.redactSecrets(m.content)
-    }));
+    const { safeSystem, safeMessages } = prepare(providerId, messages, system);
 
     if (providerId === 'gemini') {
       const url = `${base}/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(key)}`;
@@ -343,22 +653,15 @@
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }]
       }));
-      const payload = {
-        contents,
-        generationConfig: { temperature, maxOutputTokens: maxTokens }
-      };
-      if (safeSystem) {
-        payload.systemInstruction = { parts: [{ text: safeSystem }] };
-      }
+      const payload = { contents, generationConfig: { temperature, maxOutputTokens: maxTokens } };
+      if (safeSystem) payload.systemInstruction = { parts: [{ text: safeSystem }] };
       const res = await window.PDLVault.httpFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       const json = safeJson(res.body);
-      if (!res.ok) {
-        throw new Error(json?.error?.message || `Gemini HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(json?.error?.message || `Gemini HTTP ${res.status}`);
       const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
       const usage = json?.usageMetadata || {};
       recordUsage(providerId, usage.promptTokenCount || 0, usage.candidatesTokenCount || 0);
@@ -368,45 +671,27 @@
     if (providerId === 'ollama') {
       const url = `${base}/api/chat`;
       const allMsgs = safeSystem ? [{ role: 'system', content: safeSystem }, ...safeMessages] : safeMessages;
-      const headers = { 'Content-Type': 'application/json' };
-      if (key) headers.Authorization = `Bearer ${key}`;
       const res = await window.PDLVault.httpFetch(url, {
         method: 'POST',
-        headers,
+        headers: streamHeaders(providerId, key),
         body: JSON.stringify({ model: modelId, messages: allMsgs, stream: false, options: { temperature } })
       });
       const json = safeJson(res.body);
-      if (!res.ok) {
-        throw new Error(json?.error || `Ollama HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(json?.error || `Ollama HTTP ${res.status}`);
       const text = json?.message?.content || '';
       recordUsage(providerId, json?.prompt_eval_count || 0, json?.eval_count || 0);
       return { text, providerId, model: modelId, usage: {} };
     }
 
-    // OpenAI-compatible path (OpenRouter, DeepSeek, GitHub Models, HuggingFace, Qwen, OpenCode, Antigravity, Custom)
     const url = `${base}/chat/completions`;
     const allMsgs = safeSystem ? [{ role: 'system', content: safeSystem }, ...safeMessages] : safeMessages;
-    const headers = { 'Content-Type': 'application/json' };
-    if (key) headers.Authorization = `Bearer ${key}`;
-    if (providerId === 'openrouter') {
-      headers['HTTP-Referer'] = 'https://abidsheraniabro-design.github.io/pocket-developer-lab/';
-      headers['X-Title'] = 'Pocket Developer Lab';
-    }
     const res = await window.PDLVault.httpFetch(url, {
       method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model: modelId,
-        messages: allMsgs,
-        temperature,
-        max_tokens: maxTokens
-      })
+      headers: streamHeaders(providerId, key),
+      body: JSON.stringify({ model: modelId, messages: allMsgs, temperature, max_tokens: maxTokens })
     });
     const json = safeJson(res.body);
-    if (!res.ok) {
-      throw new Error(json?.error?.message || json?.message || `${state.name} HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(json?.error?.message || json?.message || `${state.name} HTTP ${res.status}`);
     const text = json?.choices?.[0]?.message?.content || '';
     const usage = json?.usage || {};
     recordUsage(providerId, usage.prompt_tokens || 0, usage.completion_tokens || 0);
@@ -442,6 +727,165 @@
     }
   }
 
+  /* ---------------- streaming ---------------- */
+
+  async function streamSingleProvider({ providerId, model, messages, system = '', maxTokens = 3072, temperature = 0.3, onDelta, signal }) {
+    const state = getProviderState(providerId);
+    if (!state) throw new Error(`Unknown provider: ${providerId}`);
+    const key = await getApiKey(providerId);
+    if (state.requiresKey && !key) throw new Error(`${state.name} API key is not configured.`);
+
+    const modelId = model || state.customModel || state.models[0]?.id;
+    const base = state.baseUrl.replace(/\/+$/, '');
+    const { safeSystem, safeMessages } = prepare(providerId, messages, system);
+
+    let url;
+    let body;
+    let headers;
+    let parser = 'sse';
+    let usage = {};
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let reasoning = '';
+    let text = '';
+
+    if (providerId === 'gemini') {
+      const contents = safeMessages.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      }));
+      const payload = { contents, generationConfig: { temperature, maxOutputTokens: maxTokens } };
+      if (safeSystem) payload.systemInstruction = { parts: [{ text: safeSystem }] };
+      url = `${base}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`;
+      headers = { 'Content-Type': 'application/json' };
+      body = JSON.stringify(payload);
+    } else if (providerId === 'ollama') {
+      const allMsgs = safeSystem ? [{ role: 'system', content: safeSystem }, ...safeMessages] : safeMessages;
+      url = `${base}/api/chat`;
+      headers = streamHeaders(providerId, key);
+      body = JSON.stringify({ model: modelId, messages: allMsgs, stream: true, options: { temperature } });
+      parser = 'ndjson';
+    } else {
+      const allMsgs = safeSystem ? [{ role: 'system', content: safeSystem }, ...safeMessages] : safeMessages;
+      url = `${base}/chat/completions`;
+      headers = streamHeaders(providerId, key);
+      body = JSON.stringify({
+        model: modelId,
+        messages: allMsgs,
+        temperature,
+        max_tokens: maxTokens,
+        stream: true,
+        stream_options: { include_usage: true }
+      });
+    }
+
+    let response;
+    try {
+      response = await fetch(url, { method: 'POST', headers, body, signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      // CORS / fetch failure: retry once through the native bridge or buffered path
+      const fallback = await complete({ providerId, model: modelId, messages, system, maxTokens, temperature, skipFallback: true });
+      if (fallback.text) onDelta(fallback.text, { full: true });
+      return fallback;
+    }
+
+    if (!response.ok) {
+      let message = `${state.name} HTTP ${response.status}`;
+      try {
+        const raw = await response.text();
+        const json = safeJson(raw);
+        message = json?.error?.message || json?.message || json?.error || message;
+      } catch { /* ignore */ }
+      throw new Error(message);
+    }
+
+    const handle = (json) => {
+      if (!json) return;
+      if (providerId === 'gemini') {
+        const candidate = json.candidates && json.candidates[0];
+        const parts = candidate?.content?.parts || [];
+        for (const part of parts) {
+          if (part.text) {
+            text += part.text;
+            onDelta(part.text, { reasoning: !!part.thought });
+            if (part.thought) reasoning += part.text;
+          }
+        }
+        if (json.usageMetadata) usage = json.usageMetadata;
+        return;
+      }
+      if (parser === 'ndjson') {
+        if (json.message) {
+          if (json.message.thinking) {
+            reasoning += json.message.thinking;
+            onDelta(json.message.thinking, { reasoning: true });
+          }
+          if (json.message.content) {
+            text += json.message.content;
+            onDelta(json.message.content, {});
+          }
+        }
+        if (json.done) {
+          promptTokens = json.prompt_eval_count || promptTokens;
+          completionTokens = json.eval_count || completionTokens;
+        }
+        return;
+      }
+      const choice = json.choices && json.choices[0];
+      const delta = choice?.delta || {};
+      const piece = delta.content || (delta.message && delta.message.content) || '';
+      if (piece) {
+        text += piece;
+        onDelta(piece, {});
+      }
+      const think = delta.reasoning_content || delta.reasoning || (choice?.message && choice.message.reasoning_content) || '';
+      if (think) {
+        reasoning += think;
+        onDelta(think, { reasoning: true });
+      }
+      if (json.usage) {
+        promptTokens = json.usage.prompt_tokens || promptTokens;
+        completionTokens = json.usage.completion_tokens || completionTokens;
+      }
+    };
+
+    let fallbackText = '';
+    if (parser === 'ndjson') {
+      const out = await readNDJSON(response, handle, signal);
+      fallbackText = out.fallbackText || '';
+    } else {
+      const out = await readSSE(response, handle, signal);
+      fallbackText = out.fallbackText || '';
+    }
+
+    if (fallbackText) {
+      const json = safeJson(fallbackText);
+      if (json) handle(json);
+    }
+
+    if (!text && !reasoning) {
+      // provider ignored stream=true: parse as a normal completion
+      const json = safeJson(fallbackText);
+      const bufferText = json?.choices?.[0]?.message?.content || json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || json?.message?.content || '';
+      if (bufferText) {
+        text = bufferText;
+        onDelta(bufferText, {});
+      }
+    }
+
+    if (providerId === 'gemini') {
+      promptTokens = usage.promptTokenCount || promptTokens;
+      completionTokens = usage.candidatesTokenCount || completionTokens;
+    }
+    recordUsage(providerId, promptTokens, completionTokens);
+    return { text, reasoning, providerId, model: modelId, usage };
+  }
+
+  async function streamComplete({ providerId, model, messages, system = '', maxTokens = 3072, temperature = 0.3, onDelta, signal }) {
+    return streamSingleProvider({ providerId, model, messages, system, maxTokens, temperature, onDelta, signal });
+  }
+
   async function getConnectedProviders() {
     const configs = loadConfigs();
     const out = [];
@@ -451,8 +895,9 @@
     return out;
   }
 
-  function safeJson(text) {
-    try { return JSON.parse(text); } catch { return null; }
+  function safeJson(value) {
+    if (value && typeof value === 'object') return value;
+    try { return JSON.parse(value); } catch { return null; }
   }
 
   window.PDLProviders = {
@@ -464,7 +909,12 @@
     getApiKey,
     hasApiKey,
     testConnection,
+    listModels,
     complete,
+    streamComplete,
+    getChatModel,
+    saveChatModel,
+    resolveChatTarget,
     loadAgentRouting,
     saveAgentRouting,
     getUsage,

@@ -1,19 +1,21 @@
 # Pocket Developer Lab
 
-An AI-powered software development laboratory for Android — projects, four collaborating AI agents, mobile CodeMirror IDE, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
+An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
 
-## What is shipped (v1.0.1)
+## What is shipped (v1.1.0)
 
 ### 1. Build & Distribution
 - **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/pocket-developer-lab/releases/tag/apk-latest).
 - **Installable PWA** — deployed to [GitHub Pages](https://abidsheraniabro-design.github.io/pocket-developer-lab/) with offline Service Worker caching.
 - **Native Android Security Bridge** — `MainActivity.java` provides an Android `KeyStore` AES-256-GCM encrypted vault (`PDLNative`), native `ACTION_CREATE_DOCUMENT` file/ZIP export, and HTTPS-only loopback-aware bridge; the PWA falls back to WebCrypto AES-GCM in IndexedDB.
 
-### 2. Four Collaborating AI Agents & BYOK Provider Marketplace
+### 2. Streaming AI Chat, Four Collaborating Agents & Free Provider Catalog
+- **Antigem-style AI chat (`web/chat.js` + `web/chat-ui.js`)**: multiple device-local chats with auto-generated titles, rename/delete, token-by-token streaming, stop & regenerate, GitHub-flavored Markdown (tables, lists, code blocks with copy), reasoning panel, and per-chat token usage.
+- **Model picker & project context**: switch between any connected provider/model mid-chat, and attach a project to send trimmed file context (~9k chars). The four-agent team lives beside it in the Agent team tab.
 - **Four specialists in one shared project thread**: Architect AI, Developer AI, Debugger AI, and Tester & Reviewer AI (`web/agents.js`).
 - **Six collaboration modes**: All Agents, Architect, Developer, Debugging, Code Review, and Autonomous Mode (with approval-gate toggle).
 - **Inline Diff Cards & Approval Gates**: Proposed `file:<path>` edits render line-by-line diffs with **Approve & Apply** / **Reject** controls and automatic version snapshots.
-- **Provider Marketplace (`web/providers.js`)**: Honest BYOK adapters with live connection testing, token usage tracking, per-agent model routing, and fallback order for Google Gemini, OpenRouter (`:free` + paid), GitHub Models, Hugging Face, DeepSeek, Qwen, Ollama (local), OpenCode Server, Google Antigravity-compatible endpoints, and custom OpenAI-compatible APIs.
+- **18 free-first providers (`web/providers.js`)**: honest BYOK adapters with live connection tests, native SSE/NDJSON streaming, token usage tracking, per-agent routing, and fallback order for Google Gemini (native + OpenAI-compatible), OpenRouter free routes, Groq, Cerebras, Mistral, GitHub Models, Hugging Face, Together, SambaNova, NVIDIA NIM, Cloudflare Workers AI, Ollama, LM Studio, OpenCode Server, DeepSeek, Qwen, and any custom OpenAI-compatible endpoint.
 
 ### 3. Mobile IDE & Project Wizard
 - **CodeMirror 6** (`web/workspace.js` + `web-src/`): 20+ languages, tabs, file explorer, project-wide search, JSON formatting, light & dark themes, per-file version history & restore, ZIP import & export.

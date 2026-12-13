@@ -1,5 +1,5 @@
 /* Pocket Developer Lab — offline shell */
-const CACHE = 'pdl-shell-v1.0.1';
+const CACHE = 'pdl-shell-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const ASSETS = [
   './vault.js',
   './providers.js',
   './agents.js',
+  './chat-ui.js',
+  './chat.js',
   './github.js',
   './doctor.js',
   './apk-builder.js',

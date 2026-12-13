@@ -329,6 +329,7 @@
     if (autoChk) autoChk.checked = !!window.PDLAgents.runtime.autoApply;
 
     await renderChatThread();
+    window.PDLChat?.render();
   }
 
   async function renderChatThread() {
@@ -675,6 +676,7 @@
   $('#aiProjectSelect')?.addEventListener('change', (e) => {
     state.aiProjectId = e.target.value || null;
     window.PDLVault.saveSettings({ lastProject: state.aiProjectId });
+    window.PDLChat?.setProject(state.aiProjectId);
     renderChatThread();
   });
 
@@ -761,6 +763,7 @@
 
     renderProjects();
     renderTools();
+    window.PDLChat?.mount();
     renderAiLab();
     renderProfile();
     updateInstallLine();

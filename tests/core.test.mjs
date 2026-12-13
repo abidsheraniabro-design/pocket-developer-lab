@@ -37,7 +37,7 @@ context.window.addEventListener = () => {};
 
 vm.createContext(context);
 
-for (const file of ['vault.js', 'providers.js', 'agents.js', 'apk-builder.js', 'devtools.js', 'marketplace.js']) {
+for (const file of ['vault.js', 'providers.js', 'agents.js', 'chat-ui.js', 'apk-builder.js', 'devtools.js', 'marketplace.js']) {
   const code = fs.readFileSync(path.join(root, 'web', file), 'utf8');
   vm.runInContext(code, context, { filename: file });
 }
@@ -131,6 +131,47 @@ for (const file of ['vault.js', 'providers.js', 'agents.js', 'apk-builder.js', '
   assert.equal(loadState().plugins['pwa-scaffold'].enabled, false);
   publishCustomExtension({ kind: 'skill', name: 'Go Expert', promptOrCode: 'Use idiomatic Go.' });
   assert.ok(getAgentSkillsPrompt('developer').includes('Use idiomatic Go.'));
+}
+
+// 7. Chat: markdown rendering & model selection
+{
+  const { renderMarkdown } = context.PDLChatUI;
+  const html = renderMarkdown([
+    '## Plan',
+    '',
+    'Use **bold**, `inline` and [docs](https://example.com).',
+    '',
+    '```file:app.js',
+    "console.log('hi')",
+    '```',
+    '',
+    '- one',
+    '- two',
+    '',
+    '| a | b |',
+    '| --- | --- |',
+    '| 1 | 2 |',
+    '',
+    '<script>alert(1)</script>'
+  ].join('\n'));
+  assert.ok(html.includes('<strong>bold</strong>'), 'bold renders');
+  assert.ok(html.includes('<code>inline</code>'), 'inline code renders');
+  assert.ok(html.includes('class="md-code"') && html.includes('>app.js<'), 'file-tagged code block renders');
+  assert.ok(html.includes('data-copy-code'), 'code copy control exists');
+  assert.ok(html.includes('<ul class="md-list">') && html.includes('<li>one</li>'), 'lists render');
+  assert.ok(html.includes('md-table') && html.includes('<td'), 'tables render');
+  assert.ok(html.includes('href="https://example.com"'), 'links render');
+  assert.ok(!html.includes('<script>alert(1)</script>'), 'raw HTML is escaped');
+  assert.ok(html.includes('&lt;script&gt;'), 'escaped HTML stays visible as text');
+
+  const { PROVIDERS, saveChatModel, getChatModel } = context.PDLProviders;
+  assert.ok(PROVIDERS.length >= 15, 'full free-provider catalog');
+  for (const provider of PROVIDERS) {
+    assert.ok(provider.baseUrl, `${provider.id} has an endpoint`);
+    assert.ok(Array.isArray(provider.models) && provider.models.length, `${provider.id} lists models`);
+  }
+  saveChatModel('groq', 'llama-3.3-70b-versatile');
+  assert.equal(JSON.stringify(getChatModel()), JSON.stringify({ providerId: 'groq', model: 'llama-3.3-70b-versatile' }));
 }
 
 console.log('ALL CORE TESTS PASSED');

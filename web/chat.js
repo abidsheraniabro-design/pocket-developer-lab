@@ -1,0 +1,932 @@
+/* Pocket Developer Lab — Antigem-style AI chat: streaming, sessions, markdown, model picker */
+(() => {
+  'use strict';
+
+  const SESSIONS_KEY = 'pdl.chat.sessions.v1';
+  const ACTIVE_KEY = 'pdl.chat.active.v1';
+  const PREFS_KEY = 'pdl.chat.prefs.v1';
+  const MAX_SESSIONS = 60;
+  const MAX_MESSAGES = 200;
+  const MAX_CONTEXT_CHARS = 9000;
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const esc = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function uid(prefix) {
+    return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  const runtime = {
+    mounted: false,
+    busy: false,
+    abort: null,
+    projectId: null,
+    sessions: [],
+    activeId: null,
+    prefs: { useContext: true },
+    renderTimer: null
+  };
+
+  /* ---------------- persistence ---------------- */
+
+  function readJson(key, fallback) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || 'null');
+      return raw == null ? fallback : raw;
+    } catch { return fallback; }
+  }
+
+  function loadSessions() {
+    const list = readJson(SESSIONS_KEY, []);
+    return Array.isArray(list) ? list.filter((s) => s && typeof s.id === 'string') : [];
+  }
+
+  function saveSessions() {
+    // Trim in place so live references (used while streaming) stay valid.
+    if (runtime.sessions.length > MAX_SESSIONS) {
+      runtime.sessions.splice(MAX_SESSIONS, runtime.sessions.length - MAX_SESSIONS);
+    }
+    for (const session of runtime.sessions) {
+      if (!Array.isArray(session.messages)) session.messages = [];
+      if (session.messages.length > MAX_MESSAGES) {
+        session.messages.splice(0, session.messages.length - MAX_MESSAGES);
+      }
+    }
+    try { localStorage.setItem(SESSIONS_KEY, JSON.stringify(runtime.sessions)); } catch { /* storage full */ }
+  }
+
+  function loadPrefs() {
+    const prefs = readJson(PREFS_KEY, null);
+    return prefs && typeof prefs === 'object' ? prefs : { useContext: true };
+  }
+
+  function savePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(runtime.prefs)); } catch { /* ignore */ }
+  }
+
+  function active() {
+    return runtime.sessions.find((s) => s.id === runtime.activeId) || null;
+  }
+
+  function setActive(id) {
+    runtime.activeId = id;
+    try { localStorage.setItem(ACTIVE_KEY, id); } catch { /* ignore */ }
+  }
+
+  function newSession(quiet = false) {
+    if (runtime.busy) stop();
+    const session = {
+      id: uid('chat'),
+      title: 'New chat',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: []
+    };
+    runtime.sessions.unshift(session);
+    setActive(session.id);
+    saveSessions();
+    render();
+    if (!quiet) {
+      const input = $('#aiChatInput');
+      if (input) { input.value = ''; autoGrow(input); input.focus(); }
+    }
+    return session;
+  }
+
+  function deleteSession(id) {
+    const index = runtime.sessions.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    runtime.sessions.splice(index, 1);
+    if (runtime.activeId === id) {
+      const next = runtime.sessions[0];
+      if (next) setActive(next.id);
+      else newSession(true);
+    }
+    saveSessions();
+    render();
+  }
+
+  function touch(session) {
+    session.updatedAt = Date.now();
+  }
+
+  function autoTitle(session, text) {
+    if (!session || session.title !== 'New chat') return;
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    session.title = clean.length > 46 ? `${clean.slice(0, 45)}…` : clean;
+  }
+
+  function currentSession() {
+    let session = active();
+    if (!session) {
+      const existing = runtime.sessions[0];
+      if (existing) { setActive(existing.id); session = existing; }
+      else session = newSession(true);
+    }
+    return session;
+  }
+
+  function timeLabel(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch { return ''; }
+  }
+
+  function relTime(ts) {
+    if (!ts) return 'just now';
+    const diff = Date.now() - ts;
+    if (diff < 60000) return 'just now';
+    const mins = Math.round(diff / 60000);
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.round(hours / 24);
+    return `${days}d ago`;
+  }
+
+  /* ---------------- markdown ---------------- */
+
+  function md(text) {
+    if (window.PDLChatUI && typeof window.PDLChatUI.renderMarkdown === 'function') {
+      try { return window.PDLChatUI.renderMarkdown(text); } catch { /* fall through */ }
+    }
+    return `<p class="md-p">${esc(text)}</p>`;
+  }
+
+  function escapeText(value) {
+    return esc(value).replace(/\n/g, '<br />');
+  }
+
+  /* ---------------- project context ---------------- */
+
+  function projectName() {
+    if (!runtime.projectId) return '';
+    const project = window.PDLVault.loadProjects().find((p) => p.id === runtime.projectId);
+    return project ? project.name : '';
+  }
+
+  async function buildProjectContext() {
+    if (!runtime.prefs.useContext || !runtime.projectId) return '';
+    let files = [];
+    try { files = await window.PDLVault.listProjectFiles(runtime.projectId); } catch { return ''; }
+    const nonDir = files.filter((f) => f && !f.isDir);
+    if (!nonDir.length) return '';
+    const project = window.PDLVault.loadProjects().find((p) => p.id === runtime.projectId);
+
+    const priority = (path) => {
+      if (/^(package\.json|index\.html|README\.md)$/i.test(path)) return 0;
+      if (/^(src\/|app\.|main\.|lib\/)/i.test(path)) return 1;
+      return 2;
+    };
+    const ordered = [...nonDir].sort((a, b) => priority(a.path) - priority(b.path));
+
+    let budget = MAX_CONTEXT_CHARS;
+    const parts = [];
+    for (const file of ordered) {
+      if (budget <= 0) break;
+      if (file.encoding !== 'utf8') continue;
+      const body = String(file.content || '').slice(0, Math.min(3000, budget));
+      parts.push(`### ${file.path}\n\`\`\`\n${window.PDLVault.redactSecrets(body)}\n\`\`\``);
+      budget -= body.length;
+    }
+    if (!parts.length) return '';
+
+    return [
+      `The user is working on project "${project ? project.name : runtime.projectId}"${project ? ` (${project.type})` : ''}.`,
+      `Files in project (${nonDir.length}):`,
+      nonDir.map((f) => `- ${f.path}`).join('\n'),
+      'Selected file contents:',
+      parts.join('\n\n')
+    ].join('\n\n');
+  }
+
+  /* ---------------- model helpers ---------------- */
+
+  async function currentTarget() {
+    try {
+      return await window.PDLProviders.resolveChatTarget();
+    } catch { return null; }
+  }
+
+  function providerLabel(providerId) {
+    const meta = window.PDLProviders.getProviderMeta(providerId);
+    return meta ? meta.name : providerId;
+  }
+
+  async function updateModelPill() {
+    const pill = $('#aiModelPill');
+    if (!pill) return;
+    const target = await currentTarget();
+    if (target) {
+      pill.classList.remove('needs-setup');
+      pill.innerHTML = `<span class="dot ok"></span><span class="model-pill-text">${esc(providerLabel(target.providerId))} · ${esc(target.model)}</span><svg class="ico"><use href="#i-chevron"/></svg>`;
+    } else {
+      const connected = await window.PDLProviders.getConnectedProviders();
+      pill.classList.toggle('needs-setup', connected.length === 0);
+      pill.innerHTML = `<span class="dot warn"></span><span class="model-pill-text">${connected.length ? 'Choose model' : 'Connect a provider'}</span><svg class="ico"><use href="#i-chevron"/></svg>`;
+    }
+    const usage = window.PDLProviders.getUsage();
+    const usagePill = $('#aiUsagePill');
+    if (usagePill) {
+      const tokens = (usage.promptTokens || 0) + (usage.completionTokens || 0);
+      usagePill.textContent = tokens ? `${formatTokens(tokens)} tok` : `${usage.requests || 0} req`;
+      usagePill.title = `${usage.requests || 0} requests · ${tokens} tokens across providers`;
+    }
+    const badge = $('#aiConnBadge');
+    if (badge) {
+      const connected = await window.PDLProviders.getConnectedProviders();
+      badge.textContent = `${connected.length} connected`;
+    }
+  }
+
+  function formatTokens(value) {
+    const n = Number(value) || 0;
+    if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+    return String(n);
+  }
+
+  /* ---------------- rendering ---------------- */
+
+  function render() {
+    if (!runtime.mounted) return;
+    renderThread();
+    renderComposer();
+    updateModelPill();
+    renderContextChip();
+  }
+
+  function renderThread() {
+    const log = $('#aiChatLog');
+    if (!log) return;
+    const session = currentSession();
+    const scroll = $('#aiChatScroll');
+    const nearBottom = !scroll || (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140);
+    const messages = session.messages || [];
+
+    const empty = $('#aiEmpty');
+    if (empty) empty.hidden = messages.length > 0;
+
+    if (!messages.length) {
+      log.innerHTML = '';
+      if (scroll) scroll.scrollTop = 0;
+      return;
+    }
+
+    let lastAssistantIndex = -1;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant') { lastAssistantIndex = i; break; }
+    }
+
+    log.innerHTML = messages.map((message, index) => message.role === 'user'
+      ? userMessageHtml(message)
+      : assistantMessageHtml(message, index === lastAssistantIndex)
+    ).join('');
+
+    if (scroll && (nearBottom || runtime.busy)) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function userMessageHtml(message) {
+    return `
+      <div class="ai-msg user" data-mid="${esc(message.id)}">
+        <div class="ai-bubble user-bubble">${escapeText(message.text)}</div>
+        <div class="ai-meta">${esc(timeLabel(message.at))}</div>
+      </div>`;
+  }
+
+  function assistantMessageHtml(message, isLast) {
+    const hasText = !!message.text;
+    const body = hasText
+      ? md(message.text)
+      : message.streaming
+        ? typingHtml()
+        : '';
+    const reasoning = message.reasoning
+      ? `<details class="ai-reason"><summary>Reasoning (${formatTokens(message.reasoning.length)} chars)</summary><pre>${esc(message.reasoning)}</pre></details>`
+      : '';
+    const error = message.error
+      ? `<div class="ai-error">${esc(String(message.error).slice(0, 700))}</div>`
+      : '';
+    const stopped = message.stopped ? '<span class="ai-stopped">stopped</span>' : '';
+    const modelName = message.provider ? `${providerLabel(message.provider)} · ${message.model || ''}` : '';
+
+    return `
+      <div class="ai-msg assistant" data-mid="${esc(message.id)}"${message.streaming ? ' data-streaming="1"' : ''}>
+        <div class="ai-msg-head">
+          <span class="ai-avatar">AI</span>
+          <span class="ai-model">${esc(modelName)}</span>
+        </div>
+        ${reasoning}
+        <div class="ai-bubble md" data-bubble>${body}${error}</div>
+        <div class="ai-msg-foot">
+          <span class="ai-meta">${esc(timeLabel(message.at))}${stopped ? ' · stopped' : ''}</span>
+          <span class="ai-actions">
+            ${hasText ? `<button type="button" class="ai-mini" data-copy-msg="${esc(message.id)}">Copy</button>` : ''}
+            ${isLast && !runtime.busy && !message.streaming ? `<button type="button" class="ai-mini" data-regen="${esc(message.id)}">Regenerate</button>` : ''}
+          </span>
+        </div>
+      </div>`;
+  }
+
+  function typingHtml() {
+    return '<span class="ai-typing" aria-label="Assistant is typing"><i></i><i></i><i></i></span>';
+  }
+
+  function renderComposer() {
+    const btn = $('#aiChatSend');
+    const input = $('#aiChatInput');
+    if (btn) {
+      btn.dataset.mode = runtime.busy ? 'stop' : 'send';
+      btn.setAttribute('aria-label', runtime.busy ? 'Stop generating' : 'Send message');
+      btn.innerHTML = `<svg class="ico"><use href="#i-${runtime.busy ? 'stop' : 'play'}"/></svg>`;
+    }
+    if (input) {
+      input.placeholder = runtime.busy ? 'Generating… tap stop to interrupt' : 'Message Pocket AI…';
+    }
+    $('#aiChatWrap')?.classList.toggle('is-busy', runtime.busy);
+  }
+
+  function renderContextChip() {
+    const chip = $('#aiCtxBtn');
+    if (!chip) return;
+    const name = projectName();
+    const on = runtime.prefs.useContext && !!runtime.projectId;
+    chip.classList.toggle('is-active', on);
+    chip.title = on ? `Project context attached: ${name}` : 'Attach project files as context';
+    const label = $('#aiCtxLabel');
+    if (label) label.textContent = name || 'No project';
+    chip.classList.toggle('needs-setup', !runtime.projectId);
+  }
+
+  function schedulePaint() {
+    if (runtime.renderTimer) return;
+    runtime.renderTimer = setTimeout(() => {
+      runtime.renderTimer = null;
+      paintStreaming();
+    }, 50);
+  }
+
+  function paintStreaming() {
+    const session = active();
+    if (!session) return;
+    const message = session.messages[session.messages.length - 1];
+    if (!message || message.role !== 'assistant' || !message.streaming) {
+      renderThread();
+      return;
+    }
+    const node = document.querySelector(`[data-mid="${message.id}"]`);
+    const bubble = node?.querySelector('[data-bubble]');
+    if (!node || !bubble) { renderThread(); return; }
+    bubble.innerHTML = (message.text ? md(message.text) : typingHtml());
+    if (message.reasoning) {
+      let reason = node.querySelector('.ai-reason');
+      if (!reason) {
+        reason = document.createElement('details');
+        reason.className = 'ai-reason';
+        reason.innerHTML = '<summary>Reasoning</summary><pre></pre>';
+        node.insertBefore(reason, bubble);
+      }
+      const pre = reason.querySelector('pre');
+      if (pre) pre.textContent = message.reasoning;
+    }
+    const scroll = $('#aiChatScroll');
+    if (scroll) {
+      const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 140;
+      if (nearBottom) scroll.scrollTop = scroll.scrollHeight;
+    }
+  }
+
+  function scrollToBottom() {
+    const scroll = $('#aiChatScroll');
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function autoGrow(input) {
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(140, Math.max(38, input.scrollHeight))}px`;
+  }
+
+  /* ---------------- sending / streaming ---------------- */
+
+  async function buildHistory(session) {
+    const usable = (session.messages || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text);
+    const windowed = usable.slice(-20);
+    const merged = [];
+    for (const message of windowed) {
+      const role = message.role;
+      const content = message.text;
+      const prev = merged[merged.length - 1];
+      if (prev && prev.role === role) prev.content += `\n\n${content}`;
+      else merged.push({ role, content });
+    }
+    return merged;
+  }
+
+  function systemPrompt(contextBlock) {
+    return [
+      'You are Pocket AI, the assistant inside Pocket Developer Lab — a free, offline-first Android development environment.',
+      'Answer in GitHub-flavored Markdown. Use fenced code blocks with language tags. Be direct, correct, and useful.',
+      'When sharing runnable files, use fenced blocks tagged like ```file:relative/path.ext so the app can propose changes.',
+      'Never claim you ran code, opened the internet, or deployed anything unless the user context explicitly shows it. If you are unsure, say so.',
+      contextBlock ? `\nProject context follows.\n\n${contextBlock}` : ''
+    ].filter(Boolean).join('\n\n');
+  }
+
+  async function send(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return { ok: false, error: 'Type a message first.' };
+    return generate(text, { appendUser: true });
+  }
+
+  async function generate(text, { appendUser = true } = {}) {
+    if (runtime.busy) return { ok: false, error: 'Still generating. Stop the current response first.' };
+    runtime.busy = true;
+    renderComposer();
+
+    let target = null;
+    try { target = await window.PDLProviders.resolveChatTarget(); } catch { target = null; }
+    if (!target) {
+      runtime.busy = false;
+      renderComposer();
+      const error = 'No AI provider connected yet. Tap the model pill and connect a free provider (Gemini, Groq, OpenRouter, GitHub Models, Ollama…) with your own key.';
+      toast(error);
+      openModelPicker();
+      return { ok: false, error };
+    }
+
+    const session = currentSession();
+    if (appendUser) {
+      session.messages.push({ id: uid('m'), role: 'user', text, at: Date.now() });
+      autoTitle(session, text);
+      touch(session);
+      saveSessions();
+      render();
+      scrollToBottom();
+    }
+
+    const assistant = {
+      id: uid('m'),
+      role: 'assistant',
+      text: '',
+      reasoning: '',
+      provider: target.providerId,
+      model: target.model,
+      createdAt: Date.now(),
+      at: Date.now(),
+      streaming: true
+    };
+    session.messages.push(assistant);
+    saveSessions();
+    render();
+    scrollToBottom();
+
+    runtime.busy = true;
+    runtime.abort = new AbortController();
+    renderComposer();
+
+    let contextBlock = '';
+    try { contextBlock = await buildProjectContext(); } catch { contextBlock = ''; }
+    if (runtime.abort.signal.aborted) {
+      finishStream(session, assistant, { stopped: true });
+      return { ok: false, error: 'Stopped.' };
+    }
+
+    const history = await buildHistory(session);
+
+    try {
+      const result = await window.PDLProviders.streamComplete({
+        providerId: target.providerId,
+        model: target.model,
+        system: systemPrompt(contextBlock),
+        messages: history,
+        maxTokens: 4096,
+        temperature: 0.45,
+        signal: runtime.abort.signal,
+        onDelta: (piece, meta = {}) => {
+          if (!piece) return;
+          if (meta.reasoning) assistant.reasoning += piece;
+          else assistant.text += piece;
+          schedulePaint();
+        }
+      });
+
+      if (result) {
+        if (result.text && !assistant.text) assistant.text = result.text;
+        if (result.reasoning && !assistant.reasoning) assistant.reasoning = result.reasoning;
+        if (result.fallbackFrom) assistant.fallbackFrom = result.fallbackFrom;
+      }
+      if (!assistant.text && !assistant.reasoning) {
+        assistant.error = 'The provider returned an empty response. Try another free model.';
+      }
+      finishStream(session, assistant, {});
+      return { ok: !assistant.error, text: assistant.text };
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        finishStream(session, assistant, { stopped: true });
+        return { ok: false, error: 'Stopped.' };
+      }
+      assistant.error = error?.message || 'Request failed. Check the key, model, and network.';
+      finishStream(session, assistant, {});
+      return { ok: false, error: assistant.error };
+    }
+  }
+
+  function finishStream(session, assistant, { stopped = false } = {}) {
+    if (runtime.renderTimer) {
+      clearTimeout(runtime.renderTimer);
+      runtime.renderTimer = null;
+    }
+    assistant.streaming = false;
+    assistant.stopped = !!stopped;
+    assistant.at = Date.now();
+    if (stopped && !assistant.text && !assistant.reasoning) {
+      assistant.error = 'Generation stopped before any text arrived.';
+    }
+    touch(session);
+    runtime.busy = false;
+    runtime.abort = null;
+    saveSessions();
+    render();
+    scrollToBottom();
+    window.dispatchEvent(new CustomEvent('pdl:refresh-ai'));
+  }
+
+  function stop() {
+    if (runtime.abort) {
+      try { runtime.abort.abort(); } catch { /* ignore */ }
+    }
+  }
+
+  async function regenerate(messageId) {
+    if (runtime.busy) return;
+    const session = active();
+    if (!session) return;
+    const messages = session.messages;
+    const index = messages.findIndex((m) => m.id === messageId && m.role === 'assistant');
+    if (index < 0) return;
+    let user = null;
+    for (let i = index - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') { user = messages[i]; break; }
+    }
+    if (!user) return;
+    messages.splice(index);
+    saveSessions();
+    render();
+    await generate(user.text, { appendUser: false });
+  }
+
+  /* ---------------- sheets ---------------- */
+
+  function toast(message) {
+    if (window.PDLNotify) window.PDLNotify(message);
+  }
+
+  function openSheet(title, html) {
+    if (window.PDLShell?.openSheet) window.PDLShell.openSheet(title, html);
+  }
+
+  function closeSheet() {
+    if (window.PDLShell?.closeSheet) window.PDLShell.closeSheet();
+  }
+
+  async function openModelPicker() {
+    const connected = await window.PDLProviders.getConnectedProviders();
+    const saved = window.PDLProviders.getChatModel();
+    const connectedIds = new Set(connected.map((p) => p.id));
+
+    const connectedHtml = connected.length ? connected.map((provider) => {
+      const models = [...(provider.models || [])];
+      if (provider.customModel && !models.some((m) => m.id === provider.customModel)) {
+        models.unshift({ id: provider.customModel, label: provider.customModel, ctx: 'custom', free: true });
+      }
+      const activeModel = saved && saved.providerId === provider.id ? saved.model : null;
+      return `
+        <div class="picker-group">
+          <div class="picker-prov">
+            <span class="picker-dot ok"></span>
+            <strong>${esc(provider.name)}</strong>
+            <span class="picker-tier">${esc(provider.tierLabel)}</span>
+          </div>
+          <div class="picker-models">
+            ${models.map((model) => `
+              <button type="button" class="picker-model${activeModel === model.id ? ' is-active' : ''}" data-pick-model="${esc(provider.id)}::${esc(encodeURIComponent(model.id))}">
+                <span>${esc(model.label)}</span>
+                <small>${esc(model.ctx)} · ${model.free ? 'free' : 'paid'}</small>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }).join('') : '<p class="fine">No provider connected yet. Pick one below — each link opens the free key page.</p>';
+
+    const freeProviders = window.PDLProviders.PROVIDERS.filter((p) => !connectedIds.has(p.id) && p.tier !== 'paid');
+    const paidProviders = window.PDLProviders.PROVIDERS.filter((p) => !connectedIds.has(p.id) && p.tier === 'paid');
+
+    const providerRow = (provider) => `
+      <button type="button" class="picker-connect" data-connect="${esc(provider.id)}">
+        <span class="picker-connect-main">
+          <strong>${esc(provider.name)}</strong>
+          <small>${esc(provider.pricing)}</small>
+        </span>
+        <span class="picker-tier">${esc(provider.tierLabel)}</span>
+      </button>`;
+
+    openSheet('Choose model', `
+      <p class="lede">Chat streams live from the provider you pick. Keys stay in the encrypted on-device vault.</p>
+      <div class="picker-section">Connected providers</div>
+      ${connectedHtml}
+      <div class="picker-section">Free providers to connect</div>
+      ${freeProviders.map(providerRow).join('')}
+      ${paidProviders.length ? `
+        <div class="picker-section">Paid (optional)</div>
+        ${paidProviders.map(providerRow).join('')}` : ''}
+      <button type="button" class="btn ghost full" data-open-providers>Manage all providers &amp; keys</button>
+    `);
+
+    const body = $('#sheetBody');
+    if (!body) return;
+    body.onclick = async (event) => {
+      const pick = event.target.closest('[data-pick-model]');
+      if (pick) {
+        const [providerId, encodedModel] = pick.dataset.pickModel.split('::');
+        const model = decodeURIComponent(encodedModel || '');
+        window.PDLProviders.saveChatModel(providerId, model);
+        closeSheet();
+        toast(`${providerLabel(providerId)} · ${model}`);
+        render();
+        return;
+      }
+      const connect = event.target.closest('[data-connect]');
+      if (connect) {
+        const providerId = connect.dataset.connect;
+        closeSheet();
+        window.PDLStudios.openProviderSheet(providerId);
+        return;
+      }
+      if (event.target.closest('[data-open-providers]')) {
+        closeSheet();
+        window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'profile' } }));
+      }
+    };
+  }
+
+  function openRenameSheet(session) {
+    openSheet('Rename chat', `
+      <div class="field">
+        <label for="sessionName">Chat name</label>
+        <input id="sessionName" maxlength="80" value="${esc(session.title || 'New chat')}" autocomplete="off" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn ghost" data-close-sheet>Cancel</button>
+        <button type="button" class="btn primary" id="sessionSave">Save</button>
+      </div>
+    `);
+    const input = $('#sessionName');
+    if (input) { input.focus(); input.select(); }
+    $('#sessionSave')?.addEventListener('click', () => {
+      const name = ($('#sessionName')?.value || '').trim();
+      if (name) session.title = name.slice(0, 80);
+      saveSessions();
+      closeSheet();
+      render();
+      toast('Chat renamed');
+    });
+  }
+
+  function openSessions() {
+    const rows = runtime.sessions.map((session) => `
+      <div class="session-row${session.id === runtime.activeId ? ' is-active' : ''}" data-session="${esc(session.id)}">
+        <button type="button" class="session-open" data-open-session="${esc(session.id)}">
+          <strong>${esc(session.title || 'New chat')}</strong>
+          <small>${relTime(session.updatedAt)} · ${(session.messages || []).length} messages</small>
+        </button>
+        <span class="session-actions">
+          <button type="button" class="icon-btn sm" title="Rename" data-rename-session="${esc(session.id)}"><svg class="ico"><use href="#i-edit"/></svg></button>
+          <button type="button" class="icon-btn sm" title="Delete" data-delete-session="${esc(session.id)}"><svg class="ico"><use href="#i-trash"/></svg></button>
+        </span>
+      </div>`).join('');
+
+    openSheet('Chats', `
+      <button type="button" class="btn primary full" data-new-chat>Start a new chat</button>
+      <div class="session-list">${rows || '<p class="fine">No chats yet.</p>'}</div>
+      <button type="button" class="btn ghost full" data-clear-sessions>Delete all chats</button>
+    `);
+
+    const body = $('#sheetBody');
+    if (!body) return;
+    body.onclick = (event) => {
+      const open = event.target.closest('[data-open-session]');
+      if (open) {
+        setActive(open.dataset.openSession);
+        closeSheet();
+        render();
+        const input = $('#aiChatInput');
+        if (input) input.focus();
+        return;
+      }
+      const rename = event.target.closest('[data-rename-session]');
+      if (rename) {
+        const session = runtime.sessions.find((s) => s.id === rename.dataset.renameSession);
+        if (!session) return;
+        openRenameSheet(session);
+        return;
+      }
+      const del = event.target.closest('[data-delete-session]');
+      if (del) {
+        const id = del.dataset.deleteSession;
+        const session = runtime.sessions.find((s) => s.id === id);
+        window.PDLShell?.confirmSheet({
+          title: 'Delete chat?',
+          message: `“${session?.title || 'New chat'}” will be removed from this device.`,
+          confirmLabel: 'Delete',
+          danger: true
+        }, () => {
+          deleteSession(id);
+          toast('Chat deleted');
+        });
+        return;
+      }
+      if (event.target.closest('[data-new-chat]')) {
+        closeSheet();
+        newSession();
+        return;
+      }
+      if (event.target.closest('[data-clear-sessions]')) {
+        window.PDLShell?.confirmSheet({
+          title: 'Delete all chats?',
+          message: 'Every stored conversation on this device will be removed.',
+          confirmLabel: 'Delete all',
+          danger: true
+        }, () => {
+          runtime.sessions = [];
+          runtime.activeId = null;
+          newSession(true);
+          closeSheet();
+          toast('All chats deleted');
+        });
+      }
+    };
+  }
+
+  async function openProjectPicker() {
+    const projects = window.PDLVault.loadProjects();
+    const rows = projects.map((project) => `
+      <button type="button" class="picker-connect${project.id === runtime.projectId ? ' is-active' : ''}" data-attach-project="${esc(project.id)}">
+        <span class="picker-connect-main">
+          <strong>${esc(project.name)}</strong>
+          <small>${esc(project.type)} · ${project.files || 'files'} ${typeof project.files === 'number' ? 'files' : ''}</small>
+        </span>
+        ${project.id === runtime.projectId ? '<span class="picker-tier">attached</span>' : ''}
+      </button>`).join('');
+
+    openSheet('Project context', `
+      <p class="lede">Attach a project so the assistant can read its files while you chat. Context is trimmed to ~9k characters per message.</p>
+      <button type="button" class="picker-connect${!runtime.projectId ? ' is-active' : ''}" data-attach-project="">
+        <span class="picker-connect-main"><strong>No project</strong><small>Chat without file context</small></span>
+        ${!runtime.projectId ? '<span class="picker-tier">attached</span>' : ''}
+      </button>
+      ${rows || '<p class="fine">No projects yet — create one from the Projects tab.</p>'}
+    `);
+
+    const body = $('#sheetBody');
+    if (!body) return;
+    body.onclick = (event) => {
+      const attach = event.target.closest('[data-attach-project]');
+      if (!attach) return;
+      const id = attach.dataset.attachProject || null;
+      runtime.projectId = id;
+      runtime.prefs.useContext = true;
+      savePrefs();
+      if (id) window.PDLVault.saveSettings({ lastProject: id });
+      closeSheet();
+      render();
+      toast(id ? `Context attached: ${projectName()}` : 'Project context off');
+    };
+  }
+
+  /* ---------------- events ---------------- */
+
+  function handleInputKey(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  function submit() {
+    const input = $('#aiChatInput');
+    if (!input) return;
+    if (runtime.busy) { stop(); return; }
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    autoGrow(input);
+    send(text);
+  }
+
+  function fillSuggestion(text) {
+    const input = $('#aiChatInput');
+    if (!input) return;
+    input.value = text;
+    autoGrow(input);
+    input.focus();
+  }
+
+  function mount() {
+    if (runtime.mounted) return;
+    runtime.mounted = true;
+    runtime.prefs = { useContext: true, ...loadPrefs() };
+    if (typeof runtime.prefs.useContext !== 'boolean') runtime.prefs.useContext = true;
+    runtime.sessions = loadSessions();
+    runtime.activeId = localStorage.getItem(ACTIVE_KEY) || null;
+    if (!runtime.sessions.length) {
+      newSession(true);
+    } else if (!runtime.sessions.some((s) => s.id === runtime.activeId)) {
+      setActive(runtime.sessions[0].id);
+    }
+
+    const lastProject = window.PDLVault.loadSettings().lastProject;
+    if (lastProject) runtime.projectId = lastProject;
+
+    window.PDLChatUI?.initCopy?.(document);
+
+    $('#aiChatSend')?.addEventListener('click', submit);
+    $('#aiChatInput')?.addEventListener('keydown', handleInputKey);
+    $('#aiChatInput')?.addEventListener('input', (event) => autoGrow(event.target));
+    $('#aiModelPill')?.addEventListener('click', openModelPicker);
+    $('#aiUsagePill')?.addEventListener('click', () => {
+      const usage = window.PDLProviders.getUsage();
+      const byProvider = Object.entries(usage.byProvider || {}).map(([id, info]) => `${providerLabel(id)}: ${info.requests} req / ${formatTokens(info.tokens)} tok`).join('\n');
+      openSheet('Usage', `
+        <div class="kv"><span>Requests</span><span>${usage.requests || 0}</span></div>
+        <div class="kv"><span>Prompt tokens</span><span>${formatTokens(usage.promptTokens)}</span></div>
+        <div class="kv"><span>Completion tokens</span><span>${formatTokens(usage.completionTokens)}</span></div>
+        ${byProvider ? `<p class="fine" style="white-space:pre-wrap">${esc(byProvider)}</p>` : '<p class="fine">No calls recorded yet.</p>'}
+        <p class="fine">Counts come from provider responses. Local storage only — nothing is uploaded.</p>
+      `);
+    });
+    $('#aiCtxBtn')?.addEventListener('click', openProjectPicker);
+    $('#aiSessionsBtn')?.addEventListener('click', openSessions);
+    $('#aiNewChat')?.addEventListener('click', () => newSession());
+
+    $('#aiChatLog')?.addEventListener('click', async (event) => {
+      const copy = event.target.closest('[data-copy-msg]');
+      if (copy) {
+        const session = active();
+        const message = session?.messages.find((m) => m.id === copy.dataset.copyMsg);
+        if (!message) return;
+        const ok = await window.PDLChatUI?.copyText?.(message.text);
+        toast(ok ? 'Copied response' : 'Copy failed');
+        return;
+      }
+      const regen = event.target.closest('[data-regen]');
+      if (regen) regenerate(regen.dataset.regen);
+    });
+
+    document.addEventListener('click', (event) => {
+      const suggestion = event.target.closest('[data-suggest]');
+      if (suggestion && suggestion.closest('#aiPaneChat')) fillSuggestion(suggestion.dataset.suggest);
+    });
+
+    document.querySelectorAll('[data-ai-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => showTab(tab.dataset.aiTab));
+    });
+
+    window.addEventListener('pdl:refresh-ai', () => {
+      if (runtime.mounted) render();
+    });
+
+    render();
+  }
+
+  function showTab(name) {
+    const chatPane = $('#aiPaneChat');
+    const agentsPane = $('#aiPaneAgents');
+    if (!chatPane || !agentsPane) return;
+    const isChat = name !== 'agents';
+    chatPane.hidden = !isChat;
+    agentsPane.hidden = isChat;
+    document.querySelectorAll('[data-ai-tab]').forEach((tab) => {
+      tab.classList.toggle('is-active', (tab.dataset.aiTab === 'agents') === !isChat);
+    });
+    if (isChat) render();
+    else window.dispatchEvent(new CustomEvent('pdl:refresh-ai'));
+  }
+
+  function setProject(projectId) {
+    runtime.projectId = projectId || null;
+    renderContextChip();
+  }
+
+  window.PDLChat = {
+    mount,
+    render,
+    newChat: () => newSession(),
+    setProject,
+    send,
+    stop,
+    sessions: () => runtime.sessions.slice(),
+    usage: () => window.PDLProviders.getUsage()
+  };
+})();

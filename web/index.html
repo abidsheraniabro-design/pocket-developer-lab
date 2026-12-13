@@ -42,6 +42,10 @@
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.8 0A3.5 3.5 0 0 1 18 18z"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-2.8-2.8l7.3-7.3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-1-2.6c3.3-.4 6.7-1.6 6.7-7.3a5.7 5.7 0 0 0-1.5-3.9 5.2 5.2 0 0 0-.1-4S15.9.1 12.7 1.7a13.6 13.6 0 0 0-7.4 0C2.1.1 1.9 1.2 1.9 1.2a5.2 5.2 0 0 0-.1 4A5.7 5.7 0 0 0 .3 9.1c0 5.6 3.4 6.9 6.7 7.3a3.4 3.4 0 0 0-1 2.6V21"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
@@ -159,57 +163,113 @@
       <section class="view" id="view-ai" data-view="ai">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Shared context</p>
-            <h1>AI Lab</h1>
+            <p class="eyebrow">Free · BYOK · streaming</p>
+            <h1>AI Chat</h1>
           </div>
-          <button class="btn ghost sm" id="aiClearChatBtn">Clear</button>
+          <div class="head-actions">
+            <button class="icon-btn" id="aiSessionsBtn" title="Chat history" aria-label="Chat history">
+              <svg class="ico"><use href="#i-clock"/></svg>
+            </button>
+            <button class="icon-btn" id="aiNewChat" title="New chat" aria-label="New chat">
+              <svg class="ico"><use href="#i-plus"/></svg>
+            </button>
+          </div>
         </div>
 
-        <div class="field" style="margin-bottom:12px">
-          <label for="aiProjectSelect">Active Project Context</label>
-          <select id="aiProjectSelect"></select>
+        <div class="seg" id="aiTabs" role="tablist" aria-label="AI mode">
+          <button class="seg-btn is-active" data-ai-tab="chat" role="tab">Chat</button>
+          <button class="seg-btn" data-ai-tab="agents" role="tab">Agent team</button>
         </div>
 
-        <div class="chips" id="modeChips" role="tablist" aria-label="Collaboration mode">
-          <button class="chip is-active" data-mode="all">All agents</button>
-          <button class="chip" data-mode="architect">Architect</button>
-          <button class="chip" data-mode="developer">Developer</button>
-          <button class="chip" data-mode="debugger">Debugging</button>
-          <button class="chip" data-mode="review">Code Review</button>
-          <button class="chip" data-mode="autonomous">Autonomous</button>
-        </div>
+        <!-- Antigem-style assistant chat -->
+        <div id="aiPaneChat">
+          <div class="ai-modelbar">
+            <button class="model-pill" id="aiModelPill">
+              <span class="dot warn"></span><span class="model-pill-text">Choose model</span>
+              <svg class="ico"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="ghost-pill" id="aiUsagePill" title="Token usage">0 req</button>
+            <button class="ghost-pill ctx-pill needs-setup" id="aiCtxBtn" title="Attach project files as context">
+              <svg class="ico"><use href="#i-paperclip"/></svg>
+              <span id="aiCtxLabel">No project</span>
+            </button>
+          </div>
 
-        <div id="autoBar" class="card small" hidden>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px">
-            <span>Auto-apply AI file edits (without approval prompt)</span>
-            <input type="checkbox" id="aiAutoApplyToggle" style="width:18px;height:18px" />
-          </label>
-        </div>
-
-        <div class="agents" id="agentList"></div>
-
-        <section class="card chat">
-          <div class="card-head">
-            <div>
-              <p class="eyebrow">Shared conversation</p>
-              <h2>Project thread</h2>
+          <div class="ai-chat-scroll" id="aiChatScroll">
+            <div class="ai-chat-log" id="aiChatLog"></div>
+            <div class="ai-empty" id="aiEmpty">
+              <div class="ai-empty-icon"><svg class="ico"><use href="#i-agents"/></svg></div>
+              <h3>What are we building?</h3>
+              <p class="muted">Pick any free provider, chat with live streaming, Markdown, reasoning and code copy. Keys never leave this device.</p>
+              <div class="ai-suggest">
+                <button type="button" class="suggest-chip" data-suggest="Build a PWA todo app with offline storage">Build an offline todo app</button>
+                <button type="button" class="suggest-chip" data-suggest="Explain this error and fix it: ">Explain an error</button>
+                <button type="button" class="suggest-chip" data-suggest="Review my project for security bugs and performance issues">Review my project</button>
+                <button type="button" class="suggest-chip" data-suggest="Write runnable tests for my latest code">Write tests</button>
+              </div>
             </div>
-            <span class="badge" id="aiConnBadge">0 providers</span>
           </div>
-          <div class="term-chips" id="aiTagChips" style="margin-bottom:6px">
-            <button class="chip" data-tag="@architect ">@architect</button>
-            <button class="chip" data-tag="@developer ">@developer</button>
-            <button class="chip" data-tag="@debugger ">@debugger</button>
-            <button class="chip" data-tag="@tester ">@tester</button>
-          </div>
-          <div class="chat-log" id="chatLog"></div>
-          <div class="composer">
-            <textarea id="chatInput" rows="2" placeholder="Describe a feature, paste a bug, or @tag an agent…"></textarea>
-            <button class="send-btn" id="chatSend" aria-label="Send message">
+
+          <div class="composer ai-composer" id="aiChatWrap">
+            <textarea id="aiChatInput" rows="1" placeholder="Message Pocket AI…"></textarea>
+            <button class="send-btn" id="aiChatSend" aria-label="Send message">
               <svg class="ico"><use href="#i-play"/></svg>
             </button>
           </div>
-        </section>
+          <p class="fine ai-chat-hint">Enter sends · Shift+Enter adds a line · the square button stops a live stream</p>
+        </div>
+
+        <!-- Four-agent collaboration -->
+        <div id="aiPaneAgents" hidden>
+          <div class="field" style="margin:4px 0 12px">
+            <label for="aiProjectSelect">Active Project Context</label>
+            <select id="aiProjectSelect"></select>
+          </div>
+
+          <div class="chips" id="modeChips" role="tablist" aria-label="Collaboration mode">
+            <button class="chip is-active" data-mode="all">All agents</button>
+            <button class="chip" data-mode="architect">Architect</button>
+            <button class="chip" data-mode="developer">Developer</button>
+            <button class="chip" data-mode="debugger">Debugging</button>
+            <button class="chip" data-mode="review">Code Review</button>
+            <button class="chip" data-mode="autonomous">Autonomous</button>
+          </div>
+
+          <div id="autoBar" class="card small" hidden>
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px">
+              <span>Auto-apply AI file edits (without approval prompt)</span>
+              <input type="checkbox" id="aiAutoApplyToggle" style="width:18px;height:18px" />
+            </label>
+          </div>
+
+          <div class="agents" id="agentList"></div>
+
+          <section class="card chat">
+            <div class="card-head">
+              <div>
+                <p class="eyebrow">Shared conversation</p>
+                <h2>Project thread</h2>
+              </div>
+              <div class="head-actions">
+                <span class="badge" id="aiConnBadge">0 providers</span>
+                <button class="btn ghost sm" id="aiClearChatBtn">Clear</button>
+              </div>
+            </div>
+            <div class="term-chips" id="aiTagChips" style="margin-bottom:6px">
+              <button class="chip" data-tag="@architect ">@architect</button>
+              <button class="chip" data-tag="@developer ">@developer</button>
+              <button class="chip" data-tag="@debugger ">@debugger</button>
+              <button class="chip" data-tag="@tester ">@tester</button>
+            </div>
+            <div class="chat-log" id="chatLog"></div>
+            <div class="composer">
+              <textarea id="chatInput" rows="2" placeholder="Describe a feature, paste a bug, or @tag an agent…"></textarea>
+              <button class="send-btn" id="chatSend" aria-label="Send message">
+                <svg class="ico"><use href="#i-play"/></svg>
+              </button>
+            </div>
+          </section>
+        </div>
       </section>
 
       <!-- TOOLS -->
@@ -287,7 +347,7 @@
         </section>
 
         <section class="card">
-          <div class="card-head"><h2>App</h2><span class="badge">v1.0.1</span></div>
+          <div class="card-head"><h2>App</h2><span class="badge">v1.1.0</span></div>
           <button class="row" data-action="toggle-theme">
             <span class="row-icon"><svg class="ico"><use href="#i-settings"/></svg></span>
             <span class="row-text"><strong>Appearance</strong><small id="themeLine">Dark theme</small></span>
@@ -355,6 +415,8 @@
   <script src="./vault.js"></script>
   <script src="./providers.js"></script>
   <script src="./agents.js"></script>
+  <script src="./chat-ui.js"></script>
+  <script src="./chat.js"></script>
   <script src="./github.js"></script>
   <script src="./doctor.js"></script>
   <script src="./apk-builder.js"></script>

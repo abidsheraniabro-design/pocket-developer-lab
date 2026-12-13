@@ -1369,6 +1369,22 @@ build/
 
   /* ---------------- search ---------------- */
 
+  function openFind() {
+    if (!ws.editor || !ws.active) {
+      toast('Open a file first');
+      return;
+    }
+    closeDrawer();
+    try {
+      CM.openSearchPanel(ws.editor);
+      const field = ws.editor.dom.querySelector('.cm-search input[name="search"]');
+      if (field) field.focus();
+    } catch (error) {
+      console.error(error);
+      toast('Find is not available in this build');
+    }
+  }
+
   function openSearch() {
     openSheet('Search project', `
       <div class="field">
@@ -1686,6 +1702,7 @@ build/
       <div class="kv"><span>Type</span><span>${esc(ws.project.type)}</span></div>
       <div class="kv"><span>Files</span><span>${ws.files.filter((f) => !f.isDir).length}</span></div>
       <div class="ws-menu" style="margin-top:12px">
+        <button class="ws-menu-item" data-menu-action="find">${icon('search')} <span><strong>Find in file</strong><small>Search or replace inside the open file</small></span></button>
         <button class="ws-menu-item" data-menu-action="search">${icon('folder')} <span><strong>Search in project</strong><small>Find text across every file</small></span></button>
         <button class="ws-menu-item" data-menu-action="run-js">${icon('play')} <span><strong>Run active JS in sandbox</strong><small>Execute current .js file safely</small></span></button>
         <button class="ws-menu-item" data-menu-action="history">${icon('refresh')} <span><strong>File history &amp; restore</strong><small>Inspect previous edits of active file</small></span></button>
@@ -1913,7 +1930,8 @@ build/
     const menuAction = target.closest('[data-menu-action]');
     if (menuAction) {
       const action = menuAction.dataset.menuAction;
-      if (action === 'search') { closeSheet(); setTimeout(openSearch, 80); }
+      if (action === 'find') { closeSheet(); setTimeout(openFind, 80); }
+      else if (action === 'search') { closeSheet(); setTimeout(openSearch, 80); }
       else if (action === 'run-js') { closeSheet(); setTimeout(runActiveJsInSandbox, 80); }
       else if (action === 'history') { closeSheet(); setTimeout(() => openHistorySheet(ws.active), 80); }
       else if (action === 'format') { closeSheet(); formatActiveJson(); }

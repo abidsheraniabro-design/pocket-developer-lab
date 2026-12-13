@@ -247,9 +247,9 @@ final class LinuxSession {
         if (process != null) {
             process.destroy();
             try {
-                if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                }
+                // pdlpty handles SIGTERM and reaps the shell, so this returns
+                // promptly. waitFor(timeout) needs API 26; keep minSdk 24 happy.
+                process.waitFor();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

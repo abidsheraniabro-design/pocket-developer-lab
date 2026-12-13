@@ -23,7 +23,7 @@
     projectId: null,
     sessions: [],
     activeId: null,
-    prefs: { useContext: true },
+    prefs: { useContext: true, plan: false, reasoning: 'auto', auto: true },
     renderTimer: null
   };
 
@@ -57,7 +57,7 @@
 
   function loadPrefs() {
     const prefs = readJson(PREFS_KEY, null);
-    return prefs && typeof prefs === 'object' ? prefs : { useContext: true };
+    return { useContext: true, plan: false, reasoning: 'auto', auto: true, ...(prefs && typeof prefs === 'object' ? prefs : {}) };
   }
 
   function savePrefs() {
@@ -231,8 +231,9 @@
     const usagePill = $('#aiUsagePill');
     if (usagePill) {
       const tokens = (usage.promptTokens || 0) + (usage.completionTokens || 0);
-      usagePill.textContent = tokens ? `${formatTokens(tokens)} tok` : `${usage.requests || 0} req`;
-      usagePill.title = `${usage.requests || 0} requests · ${tokens} tokens across providers`;
+      const context = contextUsage(target);
+      usagePill.textContent = `${context.percent}% · ${formatTokens(context.tokens)}`;
+      usagePill.title = `Estimated current-chat context usage: ${context.percent}% (${formatTokens(context.tokens)} / ${formatTokens(context.limit)} tokens) · ${usage.requests || 0} requests · ${formatTokens(tokens)} total provider tokens`;
     }
     const badge = $('#aiConnBadge');
     if (badge) {
@@ -248,12 +249,46 @@
     return String(n);
   }
 
+  function contextLimit(target) {
+    try {
+      const provider = window.PDLProviders.getProviderMeta(target?.providerId);
+      const model = (provider?.models || []).find((item) => item.id === target?.model);
+      const raw = String(model?.ctx || '32k').toLowerCase();
+      const value = Number.parseFloat(raw) || 32;
+      return Math.max(1000, Math.round(value * (raw.includes('m') ? 1000000 : 1000)));
+    } catch { return 32000; }
+  }
+
+  function contextUsage(target) {
+    const session = active();
+    const text = (session?.messages || []).map((message) => message.text || message.reasoning || '').join('\n');
+    const tokens = Math.max(0, Math.ceil(text.length / 4));
+    const limit = contextLimit(target);
+    return { tokens, limit, percent: Math.min(100, Math.round((tokens / limit) * 100)) };
+  }
+
+  function renderAssistantControls() {
+    const plan = $('#aiPlanBtn');
+    const reason = $('#aiReasonBtn');
+    const auto = $('#aiAutoBtn');
+    if (plan) {
+      plan.classList.toggle('is-active', !!runtime.prefs.plan);
+      plan.textContent = runtime.prefs.plan ? '◉ Plan: On' : '◉ Plan';
+    }
+    if (reason) reason.textContent = `◈ Reasoning: ${String(runtime.prefs.reasoning || 'auto').replace(/^./, (c) => c.toUpperCase())}`;
+    if (auto) {
+      auto.classList.toggle('is-active', runtime.prefs.auto !== false);
+      auto.textContent = runtime.prefs.auto === false ? '✓ Auto: Off' : '✓ Auto';
+    }
+  }
+
   /* ---------------- rendering ---------------- */
 
   function render() {
     if (!runtime.mounted) return;
     renderThread();
     renderComposer();
+    renderAssistantControls();
     updateModelPill();
     renderContextChip();
     renderQuickSetup();
@@ -459,12 +494,19 @@
   }
 
   function systemPrompt(contextBlock) {
+    const modeInstructions = [];
+    if (runtime.prefs.plan) modeInstructions.push('Plan mode is enabled: begin with a short, actionable numbered plan, then provide the answer or implementation.');
+    if (runtime.prefs.reasoning === 'low') modeInstructions.push('Use concise reasoning and focus on the answer. Do not reveal hidden chain-of-thought.');
+    if (runtime.prefs.reasoning === 'medium') modeInstructions.push('Use balanced reasoning, state key assumptions and trade-offs, but do not reveal hidden chain-of-thought.');
+    if (runtime.prefs.reasoning === 'high') modeInstructions.push('Think carefully through edge cases and verify your approach; show only a concise rationale, not hidden chain-of-thought.');
+    if (runtime.prefs.auto !== false) modeInstructions.push('Auto mode: choose the response depth and structure that best fits the request.');
     return [
       'You are Quantum AI, the assistant inside Quantum Lab — a free, offline-first Android development environment.',
       'Answer in GitHub-flavored Markdown. Use fenced code blocks with language tags. Be direct, correct, and useful.',
       'When sharing runnable files, use fenced blocks tagged like ```file:relative/path.ext so the app can propose changes.',
       'When a shell command should be executed on the device (for example npm install, npm run build, python3 app.py or apt install), put that command alone in a fenced ```run block. The app shows a Run button that executes it in the on-device Ubuntu terminal.',
       'Never claim you ran code, opened the internet, or deployed anything unless the user context explicitly shows it. If you are unsure, say so.',
+      ...modeInstructions,
       window.PDLSettings?.contextPrompt?.() || '',
       contextBlock ? `\nProject context follows.\n\n${contextBlock}` : ''
     ].filter(Boolean).join('\n\n');
@@ -761,6 +803,53 @@
     };
   }
 
+  function openReasoningPicker() {
+    openSheet('Reasoning level', `
+      <p class="lede">Choose how much planning guidance Quantum AI should use. This does not expose private chain-of-thought.</p>
+      <div class="picker-models">
+        ${['auto', 'low', 'medium', 'high'].map((level) => `<button type="button" class="picker-model${runtime.prefs.reasoning === level ? ' is-active' : ''}" data-reasoning-level="${level}"><span>${level[0].toUpperCase() + level.slice(1)}</span><small>${level === 'auto' ? 'adaptive' : level === 'low' ? 'concise' : level === 'medium' ? 'balanced' : 'edge cases'}</small></button>`).join('')}
+      </div>
+    `);
+    const body = $('#sheetBody');
+    if (!body) return;
+    body.onclick = (event) => {
+      const button = event.target.closest('[data-reasoning-level]');
+      if (!button) return;
+      runtime.prefs.reasoning = button.dataset.reasoningLevel;
+      savePrefs();
+      closeSheet();
+      renderAssistantControls();
+    };
+  }
+
+  function openPromptPicker() {
+    const prompts = [
+      ['Plan a feature', 'Create a short implementation plan, list files to change, then wait for my approval.'],
+      ['Review security', 'Review this project for security issues, explain severity, and propose safe fixes.'],
+      ['Debug an error', 'Analyze this error step by step, identify the likely root cause, and give a minimal fix.'],
+      ['Write tests', 'Write focused tests for the current project, including edge cases and the command to run them.'],
+      ['Explain simply', 'Explain this clearly for a beginner, using a small example and no unnecessary jargon.'],
+      ['Optimize code', 'Review this code for performance and maintainability, then suggest measurable improvements.']
+    ];
+    openSheet('Prompt shortcuts', `
+      <p class="lede">Insert a reusable prompt into the composer. You can edit it before sending.</p>
+      <div class="picker-models">${prompts.map(([title, prompt]) => `<button type="button" class="picker-model" data-quick-prompt="${esc(encodeURIComponent(prompt))}"><span>${esc(title)}</span><small>insert</small></button>`).join('')}</div>
+    `);
+    const body = $('#sheetBody');
+    if (!body) return;
+    body.onclick = (event) => {
+      const button = event.target.closest('[data-quick-prompt]');
+      if (!button) return;
+      const input = $('#aiChatInput');
+      if (input) {
+        input.value = decodeURIComponent(button.dataset.quickPrompt || '');
+        autoGrow(input);
+        input.focus();
+      }
+      closeSheet();
+    };
+  }
+
   function openRenameSheet(session) {
     openSheet('Rename chat', `
       <div class="field">
@@ -995,6 +1084,18 @@
     $('#aiChatInput')?.addEventListener('keydown', handleInputKey);
     $('#aiChatInput')?.addEventListener('input', (event) => autoGrow(event.target));
     $('#aiModelPill')?.addEventListener('click', openModelPicker);
+    $('#aiPlanBtn')?.addEventListener('click', () => {
+      runtime.prefs.plan = !runtime.prefs.plan;
+      savePrefs();
+      renderAssistantControls();
+    });
+    $('#aiReasonBtn')?.addEventListener('click', openReasoningPicker);
+    $('#aiAutoBtn')?.addEventListener('click', () => {
+      runtime.prefs.auto = runtime.prefs.auto === false;
+      savePrefs();
+      renderAssistantControls();
+    });
+    $('#aiPromptsBtn')?.addEventListener('click', openPromptPicker);
     $('#aiUsagePill')?.addEventListener('click', () => {
       const usage = window.PDLProviders.getUsage();
       const byProvider = Object.entries(usage.byProvider || {}).map(([id, info]) => `${providerLabel(id)}: ${info.requests} req / ${formatTokens(info.tokens)} tok`).join('\n');

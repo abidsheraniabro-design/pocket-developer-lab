@@ -94,6 +94,21 @@ test('Android development toolchain and APK install flow are wired', () => {
   assert.match(activity, /FileProvider\.getUriForFile/);
 });
 
+test('chat has model usage, plan, reasoning, auto and prompt controls', () => {
+  const html = text('web/index.html');
+  assert.match(html, /id="aiUsagePill"/);
+  assert.match(html, /id="aiPlanBtn"/);
+  assert.match(html, /id="aiReasonBtn"/);
+  assert.match(html, /id="aiAutoBtn"/);
+  assert.match(html, /id="aiPromptsBtn"/);
+  const chat = text('web/chat.js');
+  assert.match(chat, /contextUsage/);
+  assert.match(chat, /openReasoningPicker/);
+  assert.match(chat, /openPromptPicker/);
+  assert.match(chat, /Plan mode is enabled/);
+  assert.match(chat, /Do not reveal hidden chain-of-thought/);
+});
+
 test('service worker and version stay in sync', () => {
   const sw = text('web/sw.js');
   assert.match(sw, /ql-shell-v1\.4\.0/);

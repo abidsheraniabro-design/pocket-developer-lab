@@ -175,7 +175,7 @@
       } else if (mode === 'github') {
         body.innerHTML = `
           <form id="wizGhForm">
-            <div class="field"><label for="wizGhRepo">GitHub Repository (owner/repo or URL)</label><input id="wizGhRepo" placeholder="e.g. abidsheraniabro-design/pocket-developer-lab" required /></div>
+            <div class="field"><label for="wizGhRepo">GitHub Repository (owner/repo or URL)</label><input id="wizGhRepo" placeholder="e.g. abidsheraniabro-design/quantum-lab" required /></div>
             <div class="field"><label for="wizGhBranch">Branch (optional)</label><input id="wizGhBranch" placeholder="main" /></div>
             <p class="fine">Public repositories clone without authentication; connect GitHub in Profile for private repos.</p>
             <div class="btn-row" style="margin-top:10px"><button type="button" class="btn ghost" data-close-sheet>Cancel</button><button type="submit" class="btn primary" id="wizGhBtn">Clone Repository</button></div>
@@ -554,7 +554,7 @@
       const body = $('#ghBody');
       const project = window.PDLVault.loadProjects().find((p) => p.id === projectId);
       const owner = project?.github?.owner || user?.login || 'abidsheraniabro-design';
-      const repo = project?.github?.repo || 'pocket-developer-lab';
+      const repo = project?.github?.repo || 'quantum-lab';
       body.innerHTML = `<p class="muted">Loading PRs & Issues for ${esc(owner)}/${esc(repo)}…</p>`;
       try {
         const [pulls, issues] = await Promise.all([
@@ -862,7 +862,7 @@
         <select id="apiMethod" style="width:105px;flex:none;height:44px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:0 10px">
           <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
         </select>
-        <input id="apiUrl" placeholder="https://api.github.com/zen" value="https://api.github.com/repos/abidsheraniabro-design/pocket-developer-lab" style="flex:1;height:44px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:0 12px" />
+        <input id="apiUrl" placeholder="https://api.github.com/zen" value="https://api.github.com/repos/abidsheraniabro-design/quantum-lab" style="flex:1;height:44px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:0 12px" />
       </div>
       <div class="field"><label for="apiHeaders">Headers (JSON)</label><input id="apiHeaders" value='{"Accept":"application/json"}' /></div>
       <div class="field"><label for="apiBody">Body (for POST/PUT/PATCH)</label><textarea id="apiBody" rows="3" placeholder='{"key":"value"}' style="width:100%;padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-family:var(--mono);font-size:12px"></textarea></div>

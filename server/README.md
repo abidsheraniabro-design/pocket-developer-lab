@@ -11,8 +11,8 @@ commands in a workspace, and streams stdout/stderr back to xterm.js.
 ## Quick start
 
 ```bash
-git clone https://github.com/abidsheraniabro-design/pocket-developer-lab.git
-cd pocket-developer-lab
+git clone https://github.com/abidsheraniabro-design/quantum-lab.git
+cd quantum-lab
 
 PDL_TERM_TOKEN="$(openssl rand -hex 16)" node server/terminal-server.mjs
 ```
@@ -21,7 +21,7 @@ The server prints the endpoint:
 
 ```
 ws://localhost:7681/term
-workspace: /…/pocket-developer-lab/terminal-workspace
+workspace: /…/quantum-lab/terminal-workspace
 ```
 
 Then in the app: **Terminal → Backend** → paste the URL and token → **Save & connect**.

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const REPO = 'abidsheraniabro-design/pocket-developer-lab';
+  const REPO = 'abidsheraniabro-design/quantum-lab';
   const REPO_URL = `https://github.com/${REPO}`;
   const RUN_CACHE_KEY = 'pdl.build.run.v1';
   const IS_SHELL = /PocketDevLab\//.test(navigator.userAgent);

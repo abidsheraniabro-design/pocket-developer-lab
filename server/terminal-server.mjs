@@ -424,7 +424,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify({
       ok: true,
-      service: 'pocket-developer-lab-terminal',
+      service: 'quantum-lab-terminal',
       version: 1,
       workspace: shortCwd(ROOT),
       auth: true,

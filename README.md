@@ -2,11 +2,11 @@
 
 An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, a real on-device Linux terminal, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
 
-## What is shipped (v1.3.1)
+## What is shipped (v1.3.2)
 
 ### 1. Build & Distribution
-- **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/pocket-developer-lab/releases/tag/apk-latest).
-- **Installable PWA** — deployed to [GitHub Pages](https://abidsheraniabro-design.github.io/pocket-developer-lab/) with offline Service Worker caching.
+- **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/quantum-lab/releases/tag/apk-latest).
+- **Installable PWA** — deployed to [GitHub Pages](https://abidsheraniabro-design.github.io/quantum-lab/) with offline Service Worker caching.
 - **Native Android Security Bridge** — `MainActivity.java` provides an Android `KeyStore` AES-256-GCM encrypted vault (`PDLNative`), native `ACTION_CREATE_DOCUMENT` file/ZIP export, and HTTPS-only loopback-aware bridge; the PWA falls back to WebCrypto AES-GCM in IndexedDB.
 
 ### 2. Streaming AI Chat, Four Collaborating Agents & Free Provider Catalog
@@ -51,9 +51,9 @@ PDL_TERM_TOKEN="$(openssl rand -hex 16)" node server/terminal-server.mjs
 
 | Artifact | Link |
 | --- | --- |
-| Signed release APK | https://github.com/abidsheraniabro-design/pocket-developer-lab/releases/download/apk-latest/pocket-dev-lab-release.apk |
-| Web app (PWA) | https://abidsheraniabro-design.github.io/pocket-developer-lab/ |
-| Build runs | https://github.com/abidsheraniabro-design/pocket-developer-lab/actions |
+| Signed release APK | https://github.com/abidsheraniabro-design/quantum-lab/releases/download/apk-latest/pocket-dev-lab-release.apk |
+| Web app (PWA) | https://abidsheraniabro-design.github.io/quantum-lab/ |
+| Build runs | https://github.com/abidsheraniabro-design/quantum-lab/actions |
 
 ## Verification
 

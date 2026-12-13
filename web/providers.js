@@ -640,7 +640,7 @@
     const headers = { 'Content-Type': 'application/json', ...extra };
     if (key) headers.Authorization = `Bearer ${key}`;
     if (providerId === 'openrouter') {
-      headers['HTTP-Referer'] = 'https://abidsheraniabro-design.github.io/pocket-developer-lab/';
+      headers['HTTP-Referer'] = 'https://abidsheraniabro-design.github.io/quantum-lab/';
       headers['X-Title'] = 'Quantum Lab';
     }
     return headers;

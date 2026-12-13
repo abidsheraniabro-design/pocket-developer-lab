@@ -418,7 +418,7 @@
         if (sub === 'runs') {
           const project = window.PDLVault.loadProjects().find((p) => p.id === projectId);
           const owner = project?.github?.owner || 'abidsheraniabro-design';
-          const repo = project?.github?.repo || 'pocket-developer-lab';
+          const repo = project?.github?.repo || 'quantum-lab';
           const runs = await window.PDLGitHub.listRuns(owner, repo, 5);
           return runs.map((r) => out(`#${r.run_number} ${r.name} · ${r.status}/${r.conclusion || '...'} (${r.head_branch})`));
         }

@@ -1,5 +1,5 @@
 /* Pocket Developer Lab — offline shell */
-const CACHE = 'pdl-shell-v1.2.0';
+const CACHE = 'pdl-shell-v1.2.1';
 const ASSETS = [
   './',
   './index.html',

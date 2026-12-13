@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
             } else if ("developer".equals(page)) {
                 action = Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS;
             } else if ("device-admin".equals(page)) {
-                action = Settings.ACTION_DEVICE_ADMIN_SETTINGS;
+                action = "android.settings.DEVICE_ADMIN_SETTINGS";
             } else if ("wireless".equals(page)) {
                 action = Settings.ACTION_WIRELESS_SETTINGS;
             } else {

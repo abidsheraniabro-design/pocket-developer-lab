@@ -10,7 +10,7 @@
   const TOOLS = [
     { id: 'apk', name: 'APK Builder', sub: 'Real Gradle APK/AAB via GitHub Actions', icon: 'cube', phase: 'live' },
     { id: 'preview', name: 'Preview Studio', sub: 'Sandboxed phone/tablet/desktop + console', icon: 'globe', phase: 'live' },
-    { id: 'terminal', name: 'Terminal', sub: 'Sandboxed JS/test runner & workspace CLI', icon: 'terminal', phase: 'live' },
+    { id: 'terminal', name: 'Terminal', sub: 'xterm.js · project shell + real WebSocket runner', icon: 'terminal', phase: 'live' },
     { id: 'api', name: 'API Studio', sub: 'REST client, headers, JSON & history', icon: 'cloud', phase: 'live' },
     { id: 'doctor', name: 'Project Doctor', sub: 'Static + AI bug, secret & asset scan', icon: 'shield', phase: 'live' },
     { id: 'database', name: 'Database Studio', sub: 'In-browser SQL engine + Supabase REST', icon: 'database', phase: 'live' },
@@ -94,7 +94,7 @@
   /* ---------------- navigation ---------------- */
 
   function setView(name, { scroll = true } = {}) {
-    if (!['home', 'projects', 'ai', 'tools', 'profile'].includes(name)) name = 'home';
+    if (!['home', 'projects', 'ai', 'tools', 'terminal', 'profile'].includes(name)) name = 'home';
     state.view = name;
     $$('.view').forEach((view) => view.classList.toggle('is-active', view.dataset.view === name));
     $$('.tab').forEach((tab) => tab.classList.toggle('is-active', tab.dataset.nav === name));
@@ -103,6 +103,7 @@
       try { history.replaceState(null, '', `#${name}`); } catch { /* ignore */ }
     }
     if (name === 'ai') renderAiLab();
+    if (name === 'terminal') window.PDLTerminal?.open();
     if (name === 'profile') renderProfile();
   }
 
@@ -614,7 +615,7 @@
       const id = tool.dataset.tool;
       if (id === 'apk') window.PDLStudios.openApkStudio(state.aiProjectId);
       else if (id === 'preview') openLastWorkspace();
-      else if (id === 'terminal') window.PDLStudios.openTerminalStudio(state.aiProjectId);
+      else if (id === 'terminal') setView('terminal');
       else if (id === 'api') window.PDLStudios.openApiStudio();
       else if (id === 'doctor') window.PDLStudios.openDoctorStudio(state.aiProjectId);
       else if (id === 'database') window.PDLStudios.openDatabaseStudio();
@@ -728,7 +729,10 @@
   });
 
   window.addEventListener('pdl:refresh-projects', renderProjects);
-  window.addEventListener('pdl:refresh-ai', renderAiLab);
+  window.addEventListener('pdl:refresh-ai', () => {
+    renderAiLab();
+    window.PDLTerminal?.setProject(state.aiProjectId);
+  });
   window.addEventListener('pdl:refresh-profile', renderProfile);
   window.addEventListener('pdl:navigate', (e) => {
     if (e.detail?.projectId) state.aiProjectId = e.detail.projectId;
@@ -737,7 +741,7 @@
   window.addEventListener('pdl:open-tool', (e) => {
     const pid = e.detail?.projectId || state.aiProjectId;
     if (e.detail?.tool === 'doctor') window.PDLStudios.openDoctorStudio(pid);
-    else if (e.detail?.tool === 'terminal') window.PDLStudios.openTerminalStudio(pid);
+    else if (e.detail?.tool === 'terminal') setView('terminal');
   });
 
   window.PDLAgents.onUpdate(() => {
@@ -764,6 +768,7 @@
     renderProjects();
     renderTools();
     window.PDLChat?.mount();
+    window.PDLTerminal?.mount();
     renderAiLab();
     renderProfile();
     updateInstallLine();

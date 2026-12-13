@@ -37,7 +37,7 @@ context.window.addEventListener = () => {};
 
 vm.createContext(context);
 
-for (const file of ['vault.js', 'providers.js', 'agents.js', 'chat-ui.js', 'apk-builder.js', 'devtools.js', 'marketplace.js']) {
+for (const file of ['vault.js', 'providers.js', 'agents.js', 'chat-ui.js', 'terminal.js', 'apk-builder.js', 'devtools.js', 'marketplace.js']) {
   const code = fs.readFileSync(path.join(root, 'web', file), 'utf8');
   vm.runInContext(code, context, { filename: file });
 }
@@ -173,5 +173,11 @@ for (const file of ['vault.js', 'providers.js', 'agents.js', 'chat-ui.js', 'apk-
   saveChatModel('groq', 'llama-3.3-70b-versatile');
   assert.equal(JSON.stringify(getChatModel()), JSON.stringify({ providerId: 'groq', model: 'llama-3.3-70b-versatile' }));
 }
+
+// 8. Terminal module surface
+assert.equal(typeof context.PDLTerminal, 'object');
+assert.equal(typeof context.PDLTerminal.open, 'function');
+assert.equal(typeof context.PDLTerminal.execute, 'function');
+assert.equal(typeof context.PDLTerminal.getBufferText, 'function');
 
 console.log('ALL CORE TESTS PASSED');

@@ -19,3 +19,6 @@ Thumbs.db
 .idea/
 *.iml
 .vscode/
+
+# Terminal backend sandbox
+server/terminal-workspace/

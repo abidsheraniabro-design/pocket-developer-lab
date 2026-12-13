@@ -1,0 +1,10 @@
+{
+  "name": "pocket-developer-lab",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/core.test.mjs && node tests/terminal-server.test.mjs",
+    "terminal": "node server/terminal-server.mjs"
+  }
+}

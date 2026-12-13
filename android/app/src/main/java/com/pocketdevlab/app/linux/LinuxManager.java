@@ -1,0 +1,390 @@
+package com.pocketdevlab.app.linux;
+
+import android.content.Context;
+import android.util.Base64;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Coordinates the bundled Linux runtime, the interactive PTY and the
+ * non-interactive command runner used by agent features.
+ */
+public final class LinuxManager {
+
+    private static final String TAG = "PdlLinuxManager";
+    private static final int MAX_COMMAND_BYTES = 1024 * 1024;
+    private static final int MAX_WORKSPACE_BYTES = 24 * 1024 * 1024;
+
+    private final Context context;
+    private final EventSink sink;
+    private final LinuxInstaller installer;
+    private final LinuxSession session;
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "pdl-linux-io");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ExecutorService commands = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "pdl-linux-cmd");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private final AtomicBoolean installing = new AtomicBoolean(false);
+    private final AtomicBoolean starting = new AtomicBoolean(false);
+    private volatile String projectId;
+
+    public LinuxManager(Context context, EventSink sink) {
+        this.context = context.getApplicationContext();
+        this.sink = sink;
+        this.installer = new LinuxInstaller(this.context);
+        this.session = new LinuxSession(this.context, installer, sink);
+        io.execute(() -> {
+            try {
+                installer.ensureTools();
+            } catch (IOException e) {
+                Log.w(TAG, "Terminal tools are not ready yet", e);
+            }
+        });
+    }
+
+    public String statusJson() {
+        JSONObject json;
+        try {
+            json = installer.statusJson();
+            json.put("installing", installing.get());
+            json.put("running", session.isRunning());
+            json.put("projectId", projectId == null ? "" : projectId);
+        } catch (Exception e) {
+            json = new JSONObject();
+            try {
+                json.put("available", true);
+                json.put("installed", false);
+                json.put("error", e.getMessage());
+            } catch (Exception ignored) { }
+        }
+        return json.toString();
+    }
+
+    public void setProject(String requestedProjectId) {
+        projectId = requestedProjectId == null || requestedProjectId.isEmpty()
+                ? null : requestedProjectId;
+    }
+
+    public void install(String requestId) {
+        if (!installing.compareAndSet(false, true)) {
+            emitError("install-error", requestId, "An installation is already running");
+            return;
+        }
+        io.execute(() -> {
+            try {
+                installer.install((percent, message) -> {
+                    JSONObject payload = new JSONObject();
+                    try {
+                        payload.put("id", requestId);
+                        payload.put("percent", percent);
+                        payload.put("message", message);
+                    } catch (Exception ignored) { }
+                    sink.emit("install-progress", payload);
+                });
+                installing.set(false);
+                JSONObject done = new JSONObject(statusJson());
+                done.put("id", requestId);
+                sink.emit("install-done", done);
+            } catch (Throwable e) {
+                installing.set(false);
+                Log.e(TAG, "Linux install failed", e);
+                emitError("install-error", requestId, friendly(e));
+            }
+        });
+    }
+
+    public void reset(String requestId) {
+        if (!installing.compareAndSet(false, true)) {
+            emitError("install-error", requestId, "An installation is already running");
+            return;
+        }
+        io.execute(() -> {
+            try {
+                session.stop();
+                installer.deleteRuntime();
+                installer.install((percent, message) -> {
+                    JSONObject payload = new JSONObject();
+                    try {
+                        payload.put("id", requestId);
+                        payload.put("percent", percent);
+                        payload.put("message", message);
+                    } catch (Exception ignored) { }
+                    sink.emit("install-progress", payload);
+                });
+                installing.set(false);
+                JSONObject done = new JSONObject(statusJson());
+                done.put("id", requestId);
+                sink.emit("install-done", done);
+            } catch (Throwable e) {
+                installing.set(false);
+                Log.e(TAG, "Linux reset failed", e);
+                emitError("install-error", requestId, friendly(e));
+            }
+        });
+    }
+
+    public void start(final int cols, final int rows) {
+        if (installing.get()) {
+            emitError("term-error", null, "The Linux runtime is still installing");
+            return;
+        }
+        if (!starting.compareAndSet(false, true)) return;
+        io.execute(() -> {
+            try {
+                if (!installer.isInstalled()) {
+                    emitError("term-error", null, "Install the Linux runtime first");
+                    return;
+                }
+                installer.writeResolvConf();
+                File workspace = null;
+                if (projectId != null && !projectId.isEmpty()) {
+                    workspace = installer.workspaceFor(projectId);
+                }
+                session.start(cols, rows, workspace);
+            } catch (Throwable e) {
+                Log.e(TAG, "Linux session failed", e);
+                emitError("term-error", null, friendly(e));
+            } finally {
+                starting.set(false);
+            }
+        });
+    }
+
+    public void write(String base64) {
+        session.writeBase64(base64);
+    }
+
+    public void resize(int cols, int rows) {
+        session.resize(cols, rows);
+    }
+
+    public void stop() {
+        io.execute(session::stop);
+    }
+
+    public void shutdown() {
+        session.stop();
+        io.shutdownNow();
+        commands.shutdownNow();
+    }
+
+    /**
+     * One-way sync of the active editor project into files/linux/workspace/<id>.
+     * The guest sees it at /workspace. Build outputs and node_modules are kept.
+     */
+    public String syncWorkspace(String requestedProjectId, String filesJson) {
+        JSONObject result = new JSONObject();
+        File root = installer.workspaceFor(requestedProjectId);
+        String rootCanonical;
+        try {
+            rootCanonical = root.getCanonicalPath();
+        } catch (IOException e) {
+            rootCanonical = root.getAbsolutePath();
+        }
+        int files = 0;
+        long bytes = 0;
+        try {
+            JSONArray array = new JSONArray(filesJson == null || filesJson.isEmpty() ? "[]" : filesJson);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject entry = array.optJSONObject(i);
+                if (entry == null) continue;
+                String path = normalize(entry.optString("path", ""));
+                if (path.isEmpty()) continue;
+                File target = new File(root, path);
+                String canonical = target.getCanonicalPath();
+                if (!canonical.equals(rootCanonical)
+                        && !canonical.startsWith(rootCanonical + File.separator)) {
+                    continue;
+                }
+                if (entry.optBoolean("isDir", false)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    target.mkdirs();
+                    continue;
+                }
+                File parent = target.getParentFile();
+                if (parent != null && !parent.isDirectory()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    parent.mkdirs();
+                }
+                byte[] data;
+                if ("base64".equalsIgnoreCase(entry.optString("encoding", "utf8"))) {
+                    data = Base64.decode(entry.optString("content", ""), Base64.DEFAULT);
+                } else {
+                    data = entry.optString("content", "").getBytes(StandardCharsets.UTF_8);
+                }
+                if (bytes + data.length > MAX_WORKSPACE_BYTES) {
+                    throw new IOException("Project is larger than 24 MB");
+                }
+                try (FileOutputStream out = new FileOutputStream(target)) {
+                    out.write(data);
+                }
+                bytes += data.length;
+                files += 1;
+            }
+            projectId = requestedProjectId;
+            result.put("ok", true);
+            result.put("files", files);
+            result.put("bytes", bytes);
+            result.put("dir", root.getAbsolutePath());
+        } catch (Exception e) {
+            try {
+                result.put("ok", false);
+                result.put("error", friendly(e));
+            } catch (Exception ignored) { }
+        }
+        return result.toString();
+    }
+
+    /**
+     * Non-interactive command for AI/agent use. Output is capped and returned
+     * base64-encoded so binary-ish output survives the bridge intact.
+     */
+    public void runCommand(final String command, final String requestId) {
+        if (command == null || command.trim().isEmpty()) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Empty command");
+            return;
+        }
+        if (command.getBytes(StandardCharsets.UTF_8).length > 16 * 1024) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Command is too long");
+            return;
+        }
+        if (!installer.isInstalled()) {
+            emitCommandDone(requestId, -1, new byte[0], false, 0, "Linux runtime is not installed");
+            return;
+        }
+        commands.execute(() -> {
+            long started = System.currentTimeMillis();
+            Process process = null;
+            boolean truncated = false;
+            int code = -1;
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try {
+                installer.writeResolvConf();
+                boolean useWorkspace = projectId != null && !projectId.isEmpty();
+                String workDir = useWorkspace ? "/workspace" : "/root";
+                List<String> cmd = new ArrayList<>();
+                for (String part : LinuxSession.prootPrefix(installer, workDir)) cmd.add(part);
+                if (useWorkspace) {
+                    File workspace = installer.workspaceFor(projectId);
+                    cmd.add("-b");
+                    cmd.add(workspace.getAbsolutePath() + ":/workspace");
+                }
+                cmd.add("/usr/bin/env");
+                cmd.add("-i");
+                cmd.add("HOME=/root");
+                cmd.add("TERM=dumb");
+                cmd.add("LANG=C.UTF-8");
+                cmd.add("LC_ALL=C.UTF-8");
+                cmd.add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+                cmd.add("/bin/bash");
+                cmd.add("-lc");
+                cmd.add(command);
+
+                ProcessBuilder builder = new ProcessBuilder(cmd);
+                builder.redirectErrorStream(true);
+                LinuxSession.applyProotEnvironment(builder, installer);
+                process = builder.start();
+                final Process runningProcess = process;
+                Thread watchdog = new Thread(() -> {
+                    try {
+                        Thread.sleep(120_000);
+                        runningProcess.destroy();
+                    } catch (InterruptedException ignored) { }
+                }, "pdl-linux-timeout");
+                watchdog.setDaemon(true);
+                watchdog.start();
+
+                InputStream in = process.getInputStream();
+                byte[] buffer = new byte[16 * 1024];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    if (output.size() + read > MAX_COMMAND_BYTES) {
+                        int room = MAX_COMMAND_BYTES - output.size();
+                        if (room > 0) output.write(buffer, 0, room);
+                        truncated = true;
+                        process.destroy();
+                        break;
+                    }
+                    output.write(buffer, 0, read);
+                }
+                code = process.waitFor();
+                watchdog.interrupt();
+            } catch (Exception e) {
+                try {
+                    output.write(("\n[" + friendly(e) + "]\n").getBytes(StandardCharsets.UTF_8));
+                } catch (IOException ignored) { }
+            } finally {
+                if (process != null) process.destroy();
+            }
+            emitCommandDone(requestId, code, output.toByteArray(), truncated,
+                    System.currentTimeMillis() - started, null);
+        });
+    }
+
+    private void emitCommandDone(String requestId, int code, byte[] output, boolean truncated,
+                                 long millis, String error) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("id", requestId);
+            payload.put("code", code);
+            payload.put("b64", Base64.encodeToString(output, Base64.NO_WRAP));
+            payload.put("truncated", truncated);
+            payload.put("ms", millis);
+            if (error != null) payload.put("error", error);
+        } catch (Exception ignored) { }
+        sink.emit("cmd-done", payload);
+    }
+
+    private void emitError(String event, String requestId, String message) {
+        JSONObject payload = new JSONObject();
+        try {
+            if (requestId != null) payload.put("id", requestId);
+            payload.put("message", message == null ? "Unknown error" : message);
+        } catch (Exception ignored) { }
+        sink.emit(event, payload);
+    }
+
+    private static String friendly(Throwable error) {
+        if (error == null) return "Unknown error";
+        String message = error.getMessage();
+        if (message == null || message.trim().isEmpty()) message = error.getClass().getSimpleName();
+        if (message.length() > 280) message = message.substring(0, 280) + "…";
+        return message;
+    }
+
+    private static String normalize(String raw) {
+        String path = raw == null ? "" : raw.replace('\\', '/');
+        while (path.startsWith("./")) path = path.substring(2);
+        while (path.startsWith("/")) path = path.substring(1);
+        if (path.isEmpty() || path.indexOf('\0') >= 0) return "";
+        StringBuilder out = new StringBuilder();
+        for (String part : path.split("/")) {
+            if (part.isEmpty() || part.equals(".")) continue;
+            if (part.equals("..")) return "";
+            if (out.length() > 0) out.append('/');
+            out.append(part);
+        }
+        return out.toString();
+    }
+}

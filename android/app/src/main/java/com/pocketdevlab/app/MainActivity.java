@@ -26,6 +26,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import com.pocketdevlab.app.linux.LinuxManager;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -71,6 +73,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private byte[] pendingExportBytes;
+    private LinuxManager linuxManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +110,8 @@ public class MainActivity extends Activity {
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         WebView.setWebContentsDebuggingEnabled(debuggable);
 
+        linuxManager = new LinuxManager(this, (event, payload) -> emitToWeb(event, payload));
+
         webView.addJavascriptInterface(new NativeBridge(), "PDLNative");
         webView.setWebViewClient(new LocalAssetClient());
         webView.setWebChromeClient(new ShellChromeClient());
@@ -135,6 +140,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (linuxManager != null) {
+            linuxManager.shutdown();
+            linuxManager = null;
+        }
         if (webView != null) {
             webView.stopLoading();
             webView.removeJavascriptInterface("PDLNative");
@@ -153,6 +162,19 @@ public class MainActivity extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    /** Pushes a native Linux event into the WebView's terminal controller. */
+    private void emitToWeb(String event, JSONObject payload) {
+        if (webView == null) return;
+        String script = "window.PDLLinux&&window.PDLLinux.onEvent("
+                + JSONObject.quote(event) + ","
+                + JSONObject.quote(payload == null ? "{}" : payload.toString()) + ")";
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(script, null);
+            }
+        });
     }
 
     private void openExternally(Uri uri) {
@@ -334,6 +356,58 @@ public class MainActivity extends Activity {
                 Log.e(TAG, "Export failed", e);
                 return false;
             }
+        }
+
+        /* ---------------- bundled Linux runtime (PRoot) ---------------- */
+
+        @JavascriptInterface
+        public String linuxStatus() {
+            return linuxManager == null ? "{}" : linuxManager.statusJson();
+        }
+
+        @JavascriptInterface
+        public void linuxInstall(String requestId) {
+            if (linuxManager != null) linuxManager.install(requestId);
+        }
+
+        @JavascriptInterface
+        public void linuxReset(String requestId) {
+            if (linuxManager != null) linuxManager.reset(requestId);
+        }
+
+        @JavascriptInterface
+        public void linuxStart(int cols, int rows) {
+            if (linuxManager != null) linuxManager.start(cols, rows);
+        }
+
+        @JavascriptInterface
+        public void linuxWrite(String base64) {
+            if (linuxManager != null) linuxManager.write(base64);
+        }
+
+        @JavascriptInterface
+        public void linuxResize(int cols, int rows) {
+            if (linuxManager != null) linuxManager.resize(cols, rows);
+        }
+
+        @JavascriptInterface
+        public void linuxStop() {
+            if (linuxManager != null) linuxManager.stop();
+        }
+
+        @JavascriptInterface
+        public void linuxSetProject(String projectId) {
+            if (linuxManager != null) linuxManager.setProject(projectId);
+        }
+
+        @JavascriptInterface
+        public String linuxSyncWorkspace(String projectId, String filesJson) {
+            return linuxManager == null ? "{\"ok\":false}" : linuxManager.syncWorkspace(projectId, filesJson);
+        }
+
+        @JavascriptInterface
+        public void linuxRunCommand(String command, String requestId) {
+            if (linuxManager != null) linuxManager.runCommand(command, requestId);
         }
 
         @JavascriptInterface

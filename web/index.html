@@ -77,7 +77,7 @@
       <!-- HOME -->
       <section class="view is-active" id="view-home" data-view="home">
         <div class="hero">
-          <p class="eyebrow">Pocket Lab v1.2.1</p>
+          <p class="eyebrow">Pocket Lab v1.3.0</p>
           <h1>Build software from your pocket.</h1>
           <p class="lede">Four collaborating AI agents, CodeMirror IDE, GitHub sync, Project Doctor, API &amp; SQL studios, site deployment, and real Gradle Android APK builds.</p>
         </div>
@@ -304,7 +304,7 @@
           <div>
             <p class="eyebrow">Execution</p>
             <h1>Terminal</h1>
-            <p class="lede">xterm.js with a real command backend. The project shell works offline; connect a WebSocket server to run git, npm and Python.</p>
+            <p class="lede">xterm.js with real execution. Type commands for the offline project shell, start the bundled Ubuntu 24.04 terminal on-device, or connect a WebSocket backend.</p>
           </div>
         </div>
         <div class="term-card">
@@ -312,11 +312,13 @@
             <span class="term-dot" id="termDot"></span>
             <span class="term-status" id="termStatus">Local project shell</span>
             <span class="term-spacer"></span>
+            <button type="button" class="term-mini" id="termLinuxBtn" hidden>Linux</button>
             <button type="button" class="term-mini" id="termBackendBtn">Backend</button>
             <button type="button" class="term-mini" id="termClearBtn">Clear</button>
           </div>
           <div id="xtermHost" class="xterm-host" role="application" aria-label="Terminal emulator"></div>
           <div class="term-chips" id="termChips">
+            <button type="button" data-term-cmd="linux">linux</button>
             <button type="button" data-term-cmd="help">help</button>
             <button type="button" data-term-cmd="ls">ls</button>
             <button type="button" data-term-cmd="git status">git status</button>
@@ -325,7 +327,7 @@
             <button type="button" data-term-cmd="clear">clear</button>
           </div>
         </div>
-        <p class="fine">Local commands operate on your real project files. git/npm/python need the bundled <code>server/terminal-server.mjs</code> (or any compatible wss:// host) because GitHub Pages cannot run processes. Use <code>backend</code> in the terminal to configure it.</p>
+        <p class="fine">In the Android APK, tap <b>Linux</b> to install the bundled Ubuntu 24.04 runtime (bash, Python 3, Node 18, npm and apt) and run it with PRoot — no root and no Termux. The local project shell and the optional <code>server/terminal-server.mjs</code> backend remain available.</p>
       </section>
 
       <!-- PROFILE -->
@@ -378,7 +380,7 @@
         </section>
 
         <section class="card">
-          <div class="card-head"><h2>App</h2><span class="badge">v1.2.1</span></div>
+          <div class="card-head"><h2>App</h2><span class="badge">v1.3.0</span></div>
           <button class="row" data-action="toggle-theme">
             <span class="row-icon"><svg class="ico"><use href="#i-settings"/></svg></span>
             <span class="row-text"><strong>Appearance</strong><small id="themeLine">Dark theme</small></span>

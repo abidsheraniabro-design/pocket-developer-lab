@@ -605,6 +605,9 @@ html.theme-light .toast { background: #0f172a; color: #f8fafc; }
 .md code { font-family: var(--mono); font-size: 11px; background: rgba(0, 0, 0, 0.35); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
 .md .md-code { margin: 8px 0; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; background: #06090e; }
 .md .md-code-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 9px; background: rgba(255, 255, 255, 0.045); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.md .md-code-actions { display: flex; align-items: center; gap: 8px; }
+.md .md-run { color: var(--accent); }
+.md .md-run:disabled { opacity: 0.6; }
 .md .md-copy { font-family: var(--mono); font-size: 9px; color: var(--accent); }
 .md .md-code pre { margin: 0; padding: 9px; overflow-x: auto; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; background: transparent; }
 .md .md-code code { background: none; border: 0; padding: 0; font-size: inherit; }
@@ -638,6 +641,7 @@ html.theme-light .toast { background: #0f172a; color: #f8fafc; }
 .term-dot.connected { background: var(--accent); box-shadow: 0 0 0 3px rgba(61, 220, 151, 0.16); }
 .term-dot.connecting { background: #7fb2ff; box-shadow: 0 0 0 3px rgba(127, 178, 255, 0.16); animation: termPulse 1.1s ease-in-out infinite; }
 .term-dot.error { background: #ff7b7b; box-shadow: 0 0 0 3px rgba(255, 123, 123, 0.16); }
+.term-dot.linux { background: var(--accent); box-shadow: 0 0 0 3px rgba(61, 220, 151, 0.16); }
 @keyframes termPulse { 50% { opacity: 0.45; } }
 .term-status {
   font-family: var(--mono); font-size: 10.5px; color: var(--muted);
@@ -654,6 +658,27 @@ html.theme-light .toast { background: #0f172a; color: #f8fafc; }
 }
 .term-mini:active { transform: scale(0.96); }
 .term-mini.is-on { color: var(--accent); border-color: rgba(61, 220, 151, 0.4); background: rgba(61, 220, 151, 0.08); }
+.btn.danger { color: #ff9b9b; border-color: rgba(255, 123, 123, 0.28); }
+.btn.danger:hover { background: rgba(255, 123, 123, 0.08); border-color: rgba(255, 123, 123, 0.4); }
+.linux-facts {
+  display: grid; gap: 7px;
+  margin: 11px 0 14px; padding: 11px 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.linux-facts div { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 10.5px; }
+.linux-facts span { color: var(--muted); flex: none; }
+.linux-facts b { color: var(--text); font-weight: 600; text-align: right; }
+.linux-progress { margin: 14px 0 6px; }
+.linux-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.linux-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #2fbf85, #3ddc97); transition: width 0.22s ease; }
+.linux-progress p { margin: 8px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.linux-warn {
+  margin: 11px 0; padding: 9px 11px;
+  border: 1px solid rgba(255, 212, 121, 0.3); border-radius: 10px;
+  background: rgba(255, 212, 121, 0.06); color: #ffd479; font-size: 11.5px; line-height: 1.55;
+}
+.linux-warn code { color: #ffe4a3; }
 .xterm-host {
   height: 360px;
   height: clamp(280px, calc(100dvh - 392px), 560px);

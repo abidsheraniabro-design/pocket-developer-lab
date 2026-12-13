@@ -28,11 +28,30 @@
     manualClose: false,
     connectTimer: null,
     lastChar: '\n',
-    resizeObserver: null
+    resizeObserver: null,
+    native: {
+      available: false,
+      installed: false,
+      installing: false,
+      running: false,
+      starting: false,
+      stopping: false,
+      percent: 0,
+      message: '',
+      status: null,
+      syncTimer: null,
+      pendingCommands: new Map(),
+      lastCols: 0,
+      lastRows: 0,
+      decoder: null,
+      encoder: null,
+      commandChain: null
+    }
   };
 
-  const LOCAL_META = new Set(['help', 'clear', 'cls', 'backend', 'connect', 'disconnect', 'reconnect', 'history', 'projects', 'use', 'pwd', 'ls', 'dir', 'cd', 'cat', 'type', 'grep', 'touch', 'mkdir', 'rm', 'echo']);
+  const LOCAL_META = new Set(['help', 'clear', 'cls', 'backend', 'connect', 'disconnect', 'reconnect', 'history', 'projects', 'use', 'pwd', 'ls', 'dir', 'cd', 'cat', 'type', 'grep', 'touch', 'mkdir', 'rm', 'echo', 'linux', 'ubuntu', 'install-linux', 'linux-install']);
   const DOCTOR_COMMANDS = new Set(['git', 'gh', 'node', 'eval', 'test', 'doctor', 'export', 'tree']);
+  const INTERACTIVE_COMMANDS = new Set(['nano', 'vi', 'vim', 'nvim', 'less', 'more', 'top', 'htop', 'ssh', 'tmux', 'screen', 'python', 'python3', 'node', 'bash', 'sh', 'zsh']);
 
   function $(selector) { return document.querySelector(selector); }
   function esc(value) {
@@ -88,6 +107,128 @@
   function saveConfig() {
     // Only the URL is persisted here; the token lives in the encrypted vault.
     try { localStorage.setItem(CONFIG_KEY, JSON.stringify({ url: runtime.config.url })); } catch { /* ignore */ }
+  }
+
+  /* ---------------------- bundled Linux (PRoot) ------------------------ */
+
+  function nativeClient() {
+    return window.PDLNative && typeof window.PDLNative.linuxStatus === 'function'
+      ? window.PDLNative : null;
+  }
+
+  function refreshNativeStatus() {
+    const client = nativeClient();
+    if (!client) {
+      runtime.native.available = false;
+      updateLinuxButton();
+      return runtime.native;
+    }
+    const pendingInstall = runtime.native.installing;
+    try {
+      const status = JSON.parse(client.linuxStatus() || '{}');
+      runtime.native.status = status;
+      runtime.native.available = !!status.available;
+      runtime.native.installed = !!status.installed;
+      // The bridge may not have observed the install request yet; keep the
+      // local pending flag until install-done/install-error clears it.
+      runtime.native.installing = !!status.installing || pendingInstall;
+      if (!runtime.native.starting && !runtime.native.stopping) {
+        runtime.native.running = !!status.running;
+      }
+    } catch (error) {
+      runtime.native.available = false;
+      runtime.native.status = null;
+    }
+    updateLinuxButton();
+    return runtime.native;
+  }
+
+  function updateLinuxButton() {
+    const btn = $('#termLinuxBtn');
+    if (!btn) return;
+    if (!nativeClient()) { btn.hidden = true; return; }
+    btn.hidden = false;
+    const n = runtime.native;
+    if (n.installing) {
+      btn.textContent = `Linux ${n.percent || 0}%`;
+      btn.classList.add('is-on');
+      btn.title = n.message || 'Installing Ubuntu 24.04…';
+      return;
+    }
+    if (n.starting) {
+      btn.textContent = 'Linux …';
+      btn.classList.add('is-on');
+      btn.title = 'Starting the Ubuntu shell';
+      return;
+    }
+    if (runtime.status === 'linux' || n.running) {
+      btn.textContent = 'Linux · on';
+      btn.classList.add('is-on');
+      btn.title = 'Ubuntu 24.04 is running — tap to manage';
+      return;
+    }
+    btn.classList.remove('is-on');
+    btn.textContent = n.installed ? 'Linux' : 'Install Linux';
+    btn.title = n.installed ? 'Start the bundled Ubuntu terminal' : 'Install the bundled Ubuntu runtime';
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToBytes(value) {
+    const binary = atob(String(value || ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  function base64ToText(value) {
+    try {
+      return new TextDecoder('utf-8').decode(base64ToBytes(value));
+    } catch {
+      return '';
+    }
+  }
+
+  function writeNativeData(base64) {
+    const n = runtime.native;
+    if (!n.decoder) n.decoder = new TextDecoder('utf-8');
+    const text = n.decoder.decode(base64ToBytes(base64), { stream: true });
+    if (text) write(text);
+  }
+
+  async function syncNativeWorkspace({ quiet = false } = {}) {
+    const client = nativeClient();
+    if (!client || !runtime.native.installed) return null;
+    const active = project();
+    const files = await projectFiles();
+    try {
+      client.linuxSetProject(active ? active.id : '');
+      const raw = client.linuxSyncWorkspace(active ? active.id : '', JSON.stringify(files || []));
+      const result = JSON.parse(raw || '{}');
+      if (!quiet) {
+        if (result.ok) printLine(`Synced ${result.files || 0} project file(s) to /workspace`, dim(''));
+        else printLine('Workspace sync failed: ' + (result.error || 'unknown error'), red());
+      }
+      return result;
+    } catch (error) {
+      if (!quiet) printLine('Workspace sync failed: ' + (error.message || String(error)), red());
+      return null;
+    }
+  }
+
+  function scheduleNativeSync() {
+    if (!runtime.native.installed || !runtime.native.running) return;
+    clearTimeout(runtime.native.syncTimer);
+    runtime.native.syncTimer = setTimeout(() => {
+      syncNativeWorkspace({ quiet: true }).catch(() => {});
+    }, 500);
   }
 
   function project() {
@@ -150,8 +291,8 @@
   function banner() {
     write(
       `${green('Pocket Developer Lab')} ${dim('Terminal · xterm.js')}\r\n` +
-      `${dim('Local project shell is always available. Connect a WebSocket backend for real git / npm / python.')}\r\n` +
-      `${dim('Type "help" for commands, "backend" to configure the execution server.')}\r\n`
+      `${dim('Local project shell works offline. Type "linux" to run real Ubuntu 24.04 (bash, apt, python3, node, npm) on this device.')}\r\n` +
+      `${dim('Type "help" for commands, "backend" to connect an optional WebSocket server.')}\r\n`
     );
     runtime.lastChar = '\n';
   }
@@ -160,6 +301,7 @@
 
   const STATUS_LABEL = {
     local: 'Local project shell',
+    linux: 'Ubuntu 24.04 · PRoot',
     connecting: 'Connecting…',
     connected: 'Backend connected',
     error: 'Backend unreachable'
@@ -182,6 +324,7 @@
       connectBtn.textContent = status === 'connected' ? 'Backend · on' : 'Backend';
       connectBtn.classList.toggle('is-on', status === 'connected');
     }
+    updateLinuxButton();
   }
 
   /* --------------------------- websocket layer -------------------------- */
@@ -203,6 +346,7 @@
     }
 
     disconnect({ quiet: true });
+    stopNative({ quiet: true });
     runtime.manualClose = false;
     setStatus('connecting');
 
@@ -347,6 +491,392 @@
     if (!runtime.running) prompt();
   }
 
+  /* --------------------- native Ubuntu terminal ------------------------ */
+
+  function waitForNative(timeout = 25000) {
+    return new Promise((resolve, reject) => {
+      const deadline = Date.now() + timeout;
+      const tick = () => {
+        if (runtime.native.running) { resolve(); return; }
+        if (!runtime.native.starting && !runtime.native.installing) {
+          reject(new Error('The Ubuntu session did not start'));
+          return;
+        }
+        if (Date.now() > deadline) {
+          reject(new Error('Timed out while starting Ubuntu'));
+          return;
+        }
+        setTimeout(tick, 120);
+      };
+      tick();
+    });
+  }
+
+  async function startNative() {
+    const client = nativeClient();
+    if (!client) {
+      printLine('The native Linux runtime is only available in the Android APK.', yellow());
+      return;
+    }
+    refreshNativeStatus();
+    if (runtime.native.starting) {
+      printLine('Ubuntu is already starting…', dim(''));
+      return;
+    }
+    if (runtime.native.installing) {
+      printLine('Ubuntu is still installing. Wait for it to finish.', yellow());
+      openLinuxSheet();
+      return;
+    }
+    if (runtime.native.running && runtime.status === 'linux') {
+      runtime.term?.focus();
+      fitNow();
+      return;
+    }
+    if (!runtime.native.installed) {
+      printLine('Ubuntu is not installed yet. The APK bundles it locally — no download needed.', yellow());
+      openLinuxSheet();
+      return;
+    }
+
+    disconnect({ quiet: true });
+    runtime.native.starting = true;
+    runtime.native.stopping = false;
+    updateLinuxButton();
+    setStatus('connecting', 'Starting Ubuntu 24.04…');
+    newlineIfNeeded();
+    write(dim('Starting Ubuntu 24.04 under PRoot…') + '\r\n');
+
+    try {
+      await syncNativeWorkspace({ quiet: true });
+      const cols = Math.max(20, Math.min(400, runtime.term ? runtime.term.cols : 80));
+      const rows = Math.max(6, Math.min(200, runtime.term ? runtime.term.rows : 24));
+      runtime.native.lastCols = cols;
+      runtime.native.lastRows = rows;
+      client.linuxStart(cols, rows);
+    } catch (error) {
+      runtime.native.starting = false;
+      setStatus('local');
+      printLine('Could not start Ubuntu: ' + (error.message || String(error)), red());
+      prompt();
+    }
+  }
+
+  function stopNative({ quiet = false } = {}) {
+    const client = nativeClient();
+    if (!client) return;
+    const n = runtime.native;
+    if (!n.running && !n.starting) {
+      if (runtime.status === 'linux') setStatus('local');
+      return;
+    }
+    n.stopping = true;
+    n.starting = false;
+    n.running = false;
+    try { client.linuxStop(); } catch { /* ignore */ }
+    if (!quiet) printLine('Closing the Ubuntu session…', yellow());
+    setStatus('local');
+    updateLinuxButton();
+  }
+
+  function printNativeStatus() {
+    if (!nativeClient()) {
+      printLine('Native Linux is only available in the Android APK.', yellow());
+      return;
+    }
+    const n = refreshNativeStatus();
+    const st = n.status || {};
+    printLine('Bundled Linux runtime', green());
+    printLine('  Runtime      ' + dim('Ubuntu 24.04 LTS · arm64 · PRoot'));
+    printLine('  Installed    ' + (n.installed ? green('yes') : yellow('no')));
+    printLine('  Running      ' + (n.running ? green('yes') : dim('no')));
+    printLine('  Architecture ' + dim(String(st.arch || 'unknown')));
+    if (n.installed) printLine('  Disk usage   ' + dim(compact(Number(st.size) || 0)));
+    if (n.installing) printLine('  Progress     ' + yellow(`${n.percent || 0}% ${n.message || ''}`));
+    printLine('  Start        ' + dim('linux'), '');
+    printLine('  Manage       ' + dim('install-linux'), '');
+  }
+
+  function paintLinuxProgress() {
+    const n = runtime.native;
+    const bar = $('#linuxProgressBar');
+    const text = $('#linuxProgressText');
+    if (bar) bar.style.width = `${n.percent || 0}%`;
+    if (text) text.textContent = n.message || 'Extracting Ubuntu…';
+    const label = $('#termStatus');
+    if (label && !n.running && runtime.status !== 'connected' && n.installing) {
+      label.textContent = `Installing Linux · ${n.percent || 0}%`;
+    }
+  }
+
+  function openLinuxSheet() {
+    if (!nativeClient()) {
+      printLine('Native Linux is only available in the Android APK.', yellow());
+      return;
+    }
+    if (!window.PDLShell?.openSheet) return;
+    const n = refreshNativeStatus();
+    const st = n.status || {};
+    const arch = String(st.arch || '');
+    const supported = !arch || /arm64|aarch64/i.test(arch);
+    const installedSize = compact(Number(st.size) || 0);
+    let body = '<p class="lede">A real Ubuntu 24.04 arm64 userland runs inside this app with PRoot — no root, no Termux, no remote server.</p>';
+
+    if (!supported) {
+      body += `<div class="linux-warn">This device reports <code>${esc(arch)}</code>. The bundled Ubuntu runtime is built for arm64 devices only.</div>`;
+    } else if (n.installing) {
+      body += `
+        <div class="linux-progress">
+          <div class="linux-bar"><span id="linuxProgressBar" style="width:${n.percent || 0}%"></span></div>
+          <p id="linuxProgressText">${esc(n.message || 'Extracting Ubuntu 24.04…')}</p>
+        </div>
+        <p class="fine">Keep the app open while the userland is extracted. This happens once.</p>`;
+    } else if (n.installed) {
+      body += `
+        <div class="linux-facts">
+          <div><span>Runtime</span><b>Ubuntu 24.04 LTS · arm64</b></div>
+          <div><span>Shell</span><b>bash · real PTY</b></div>
+          <div><span>Tools</span><b>python3 · node 18 · npm · apt</b></div>
+          <div><span>Disk</span><b>${installedSize} installed</b></div>
+          <div><span>Workspace</span><b>/workspace</b></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="linuxStartBtn" type="button">${n.running ? 'Focus Ubuntu terminal' : 'Open Ubuntu terminal'}</button>
+          <button class="btn ghost" id="linuxStopBtn" type="button"${n.running ? '' : ' disabled'}>Stop</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn ghost" id="linuxSyncBtn" type="button">Sync project files</button>
+          <button class="btn ghost danger" id="linuxReinstallBtn" type="button">Reinstall</button>
+        </div>
+        <p class="fine">Project files are copied one-way into <code>/workspace</code> so bash, Python and npm can build them. Reinstalling erases packages you added with apt.</p>`;
+    } else {
+      body += `
+        <div class="linux-facts">
+          <div><span>Bundled</span><b>Ubuntu 24.04 LTS · arm64</b></div>
+          <div><span>Includes</span><b>bash · python3 · node 18 · npm · apt</b></div>
+          <div><span>Installed size</span><b>≈ 300 MB (one-time extraction)</b></div>
+          <div><span>Download</span><b>none — it ships inside the APK</b></div>
+        </div>
+        <button class="btn primary full" id="linuxInstallBtn" type="button"${supported ? '' : ' disabled'}>Install Linux runtime</button>
+        <p class="fine">Extraction uses app-private storage and takes a few minutes. Root and Termux are not required.</p>`;
+    }
+
+    window.PDLShell.openSheet('Linux runtime', body);
+
+    $('#linuxInstallBtn')?.addEventListener('click', () => {
+      runtime.native.installing = true;
+      runtime.native.percent = 0;
+      runtime.native.message = 'Preparing the Linux runtime…';
+      updateLinuxButton();
+      openLinuxSheet();
+      try { window.PDLNative.linuxInstall('i' + Date.now().toString(36)); }
+      catch (error) {
+        runtime.native.installing = false;
+        updateLinuxButton();
+        printLine('Install could not start: ' + (error.message || String(error)), red());
+      }
+    });
+    $('#linuxStartBtn')?.addEventListener('click', () => {
+      window.PDLShell.closeSheet();
+      startNative().catch((error) => printLine(error.message || String(error), red()));
+    });
+    $('#linuxStopBtn')?.addEventListener('click', () => {
+      window.PDLShell.closeSheet();
+      stopNative();
+    });
+    $('#linuxSyncBtn')?.addEventListener('click', async () => {
+      const res = await syncNativeWorkspace();
+      if (res?.ok) window.PDLShell.closeSheet();
+    });
+    $('#linuxReinstallBtn')?.addEventListener('click', (event) => {
+      const btn = event.currentTarget;
+      if (btn.dataset.confirm !== '1') {
+        btn.dataset.confirm = '1';
+        btn.textContent = 'Tap again to erase';
+        setTimeout(() => {
+          if (btn.isConnected) { btn.dataset.confirm = ''; btn.textContent = 'Reinstall'; }
+        }, 4000);
+        return;
+      }
+      runtime.native.installing = true;
+      runtime.native.percent = 0;
+      runtime.native.message = 'Erasing the previous runtime…';
+      updateLinuxButton();
+      openLinuxSheet();
+      try { window.PDLNative.linuxReset('r' + Date.now().toString(36)); }
+      catch (error) {
+        runtime.native.installing = false;
+        updateLinuxButton();
+        printLine('Reinstall could not start: ' + (error.message || String(error)), red());
+      }
+    });
+  }
+
+  function runNativeCommand(command) {
+    return new Promise((resolve, reject) => {
+      const client = nativeClient();
+      if (!client) { reject(new Error('Native Linux is only available in the Android APK')); return; }
+      if (!runtime.native.installed) { reject(new Error('Install the Linux runtime in the Terminal tab first')); return; }
+      const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const timer = setTimeout(() => {
+        runtime.native.pendingCommands.delete(id);
+        reject(new Error('Command timed out after 150 seconds'));
+      }, 150000);
+      runtime.native.pendingCommands.set(id, { resolve, reject, timer });
+      try {
+        client.linuxRunCommand(String(command || ''), id);
+      } catch (error) {
+        clearTimeout(timer);
+        runtime.native.pendingCommands.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  function runCommand(command, options) {
+    const previous = runtime.native.commandChain || Promise.resolve();
+    const task = previous.catch(() => {}).then(() => runCommandNow(command, options));
+    runtime.native.commandChain = task.catch(() => {});
+    return task;
+  }
+
+  async function runCommandNow(command, { echo = true } = {}) {
+    if (!nativeClient()) throw new Error('Native Linux is only available in the Android APK');
+    refreshNativeStatus();
+    if (!runtime.native.installed) {
+      openLinuxSheet();
+      throw new Error('Install the Linux runtime from the Terminal tab, then run the command again');
+    }
+    try { nativeClient().linuxSetProject(project() ? project().id : ''); } catch { /* ignore */ }
+    if (!runtime.native.running) {
+      startNative();
+      await waitForNative();
+    }
+    if (echo) {
+      newlineIfNeeded();
+      write(green('linux$ ') + String(command) + '\r\n');
+    }
+    const result = await runNativeCommand(command);
+    if (result.output) {
+      newlineIfNeeded();
+      write(result.output.replace(/\r?\n/g, '\r\n'));
+      if (!/\r?\n$/.test(result.output)) write('\r\n');
+    }
+    if (result.truncated) printLine('[output truncated at 1 MB]', yellow());
+    if (result.code !== 0) printLine(`[exit ${result.code}]`, yellow());
+    return result;
+  }
+
+  async function handleLinuxCommand(rest) {
+    const sub = String(rest || '').trim().toLowerCase();
+    if (sub === 'stop' || sub === 'exit' || sub === 'close') { stopNative(); return; }
+    if (sub === 'status') { printNativeStatus(); return; }
+    if (sub === 'install' || sub === 'setup' || sub === 'reinstall') { openLinuxSheet(); return; }
+    if (sub === 'sync') {
+      if (!runtime.native.installed) { printLine('Install the Linux runtime first.', yellow()); return; }
+      await syncNativeWorkspace();
+      return;
+    }
+    await startNative();
+  }
+
+  function onNativeEvent(event, rawPayload) {
+    let payload = {};
+    try { payload = JSON.parse(rawPayload || '{}'); } catch { /* ignore */ }
+    const n = runtime.native;
+
+    if (event === 'install-progress') {
+      n.installing = true;
+      n.percent = Math.max(0, Math.min(100, Number(payload.percent) || 0));
+      n.message = String(payload.message || 'Extracting Ubuntu…');
+      updateLinuxButton();
+      paintLinuxProgress();
+      return;
+    }
+    if (event === 'install-done') {
+      n.installing = false;
+      n.percent = 100;
+      refreshNativeStatus();
+      updateLinuxButton();
+      if ($('#sheetTitle')?.textContent === 'Linux runtime') window.PDLShell?.closeSheet?.();
+      printLine('Ubuntu 24.04 is installed. Starting the shell…', green());
+      startNative().catch((error) => printLine(error.message || String(error), red()));
+      return;
+    }
+    if (event === 'install-error') {
+      n.installing = false;
+      updateLinuxButton();
+      const message = payload.message || 'Linux installation failed';
+      printLine(message, red());
+      if ($('#linuxProgressBar')) openLinuxSheet();
+      return;
+    }
+    if (event === 'term-start') {
+      n.starting = false;
+      n.stopping = false;
+      n.running = true;
+      n.installed = true;
+      n.decoder = new TextDecoder('utf-8');
+      n.encoder = new TextEncoder();
+      setStatus('linux');
+      updateLinuxButton();
+      fitNow();
+      runtime.term?.focus();
+      return;
+    }
+    if (event === 'term-data') {
+      if (payload.b64) writeNativeData(payload.b64);
+      return;
+    }
+    if (event === 'term-exit') {
+      const wasStopping = n.stopping;
+      n.starting = false;
+      n.stopping = false;
+      n.running = false;
+      if (n.decoder) { try { n.decoder.decode(); } catch { /* ignore */ } }
+      n.decoder = null;
+      n.encoder = null;
+      setStatus('local');
+      updateLinuxButton();
+      newlineIfNeeded();
+      if (!wasStopping) {
+        const code = payload.code;
+        printLine(code == null || code === 0
+          ? 'Ubuntu session ended.'
+          : `Ubuntu session ended (exit ${code}).`, code == null || code === 0 ? dim('') : yellow(''));
+      }
+      prompt();
+      return;
+    }
+    if (event === 'term-error') {
+      n.starting = false;
+      n.running = false;
+      setStatus('local');
+      updateLinuxButton();
+      printLine(payload.message || 'The Ubuntu session failed to start.', red());
+      prompt();
+      return;
+    }
+    if (event === 'cmd-done') {
+      const pending = n.pendingCommands.get(payload.id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      n.pendingCommands.delete(payload.id);
+      if (payload.error) {
+        pending.reject(new Error(payload.error));
+        return;
+      }
+      pending.resolve({
+        code: Number(payload.code),
+        output: base64ToText(payload.b64 || ''),
+        truncated: !!payload.truncated,
+        ms: Number(payload.ms) || 0
+      });
+    }
+  }
+
+  window.PDLLinux = { onEvent: onNativeEvent };
+
   /* --------------------------- local shell ----------------------------- */
 
   function compact(value) {
@@ -405,12 +935,16 @@
       ['git status', 'real local changes vs the GitHub baseline'],
       ['node <file.js>', 'run JS in the isolated sandbox'],
       ['test / doctor', 'run the test suite or static scan'],
+      ['linux', 'start real Ubuntu 24.04 bash (PRoot)'],
+      ['linux status / stop', 'inspect or close the Ubuntu session'],
+      ['install-linux', 'install the bundled Ubuntu runtime'],
       ['clear', 'clear the screen'],
       ['backend', 'configure the WebSocket server'],
       ['connect / disconnect', 'manage the backend connection']
     ];
     for (const [cmd, desc] of rows) printLine('  ' + cmd.padEnd(22) + dim(desc));
-    printLine('Backend-only: git clone/commit/push, npm, npx, python3, pip, curl, java, gradle…', dim(''));
+    printLine('With Ubuntu installed, other commands run non-interactively in /workspace: npm install, python3 app.py, apt update…', dim(''));
+    printLine('Backend-only: git clone/commit/push with host tools, npx, pip, java, gradle…', dim(''));
     printLine('Start server/terminal-server.mjs, then run: backend', yellow());
   }
 
@@ -463,8 +997,20 @@
     }
 
     if (!LOCAL_META.has(cmd)) {
+      if (nativeClient() && runtime.native.installed) {
+        if (INTERACTIVE_COMMANDS.has(cmd) && parts.length === 1) {
+          printLine(`"${cmd}" needs the interactive Ubuntu shell. Type "linux" first, then run it there.`, yellow());
+          return;
+        }
+        try {
+          await runCommand(trimmed, { echo: false });
+        } catch (error) {
+          printLine(error && error.message ? error.message : String(error), red());
+        }
+        return;
+      }
       printLine(`"${cmd}" needs the execution backend (real git/npm/python).`, yellow());
-      printLine('Tap "Backend" to connect, or run "help" for local commands.', dim(''));
+      printLine('Install the bundled Ubuntu runtime with "linux", or tap "Backend" to connect a server.', dim(''));
       if (runtime.config.url) {
         runtime.queue = line;
         connect({ silent: true });
@@ -612,6 +1158,8 @@
       return;
     }
     if (cmd === 'backend') { openBackendSheet(); return; }
+    if (cmd === 'linux' || cmd === 'ubuntu') { await handleLinuxCommand(rest); return; }
+    if (cmd === 'install-linux' || cmd === 'linux-install') { openLinuxSheet(); return; }
     if (cmd === 'connect') { connect(); return; }
     if (cmd === 'disconnect') { disconnect(); prompt(); return; }
     if (cmd === 'reconnect') { connect(); return; }
@@ -630,6 +1178,7 @@
     }
     // runLocal may have queued this line for a backend that is still connecting.
     if (runtime.queue && runtime.status !== 'connected') return;
+    if (runtime.native.starting || runtime.status === 'linux') return;
     prompt();
   }
 
@@ -651,6 +1200,16 @@
 
   function handleData(data) {
     if (!runtime.term) return;
+    if (runtime.status === 'linux') {
+      const client = nativeClient();
+      if (client && runtime.native.running) {
+        if (!runtime.native.encoder) runtime.native.encoder = new TextEncoder();
+        try { client.linuxWrite(bytesToBase64(runtime.native.encoder.encode(data))); }
+        catch { /* session is closing */ }
+      }
+      return;
+    }
+    if (runtime.native.starting) return;
     if (runtime.running) {
       if (data === '\x03') {
         write('^C\r\n');
@@ -747,7 +1306,7 @@
     if (!window.PDLShell?.openSheet) return;
     const cfg = runtime.config;
     window.PDLShell.openSheet('Terminal backend', `
-      <p class="lede">The local project shell works offline. Real <b>git, npm and python</b> run through a small WebSocket server that you host — GitHub Pages is static, so it cannot execute processes by itself.</p>
+      <p class="lede">The local project shell runs offline, and the Android APK can run real <b>git, npm and python</b> on-device through the bundled Ubuntu runtime. This optional WebSocket backend adds host-side tools on the web build (GitHub Pages is static, so it cannot execute processes by itself).</p>
       <div class="field">
         <label for="termUrl">WebSocket URL</label>
         <input id="termUrl" placeholder="wss://your-server.example.com/term" value="${esc(cfg.url)}" autocomplete="off" spellcheck="false" />
@@ -883,6 +1442,16 @@
     if (!runtime.fit || !runtime.term) return;
     if (!$('#view-terminal')?.classList.contains('is-active')) return;
     try { runtime.fit.fit(); } catch { /* not visible yet */ }
+    const client = nativeClient();
+    if (client && runtime.status === 'linux' && runtime.native.running) {
+      const cols = runtime.term.cols;
+      const rows = runtime.term.rows;
+      if (cols !== runtime.native.lastCols || rows !== runtime.native.lastRows) {
+        runtime.native.lastCols = cols;
+        runtime.native.lastRows = rows;
+        try { client.linuxResize(cols, rows); } catch { /* session is closing */ }
+      }
+    }
   }
 
   function start() {
@@ -893,6 +1462,15 @@
     banner();
     const active = project();
     if (active) runtime.projectId = active.id;
+    const n = refreshNativeStatus();
+    if (n.running) {
+      setStatus('linux');
+      write(dim('Reattached to the running Ubuntu session.') + '\r\n');
+      return;
+    }
+    if (n.installed && !n.running) {
+      write(dim('Ubuntu 24.04 is installed. Tap "Linux" or type "linux" for a real shell.') + '\r\n');
+    }
     if (runtime.config.url && runtime.tokenReady && runtime.config.token) {
       write(dim('Connecting to ' + runtime.config.url + ' …') + '\r\n');
       connect({ silent: true });
@@ -914,16 +1492,27 @@
     setStatus('local');
 
     $('#termBackendBtn')?.addEventListener('click', () => openBackendSheet());
+    $('#termLinuxBtn')?.addEventListener('click', () => openLinuxSheet());
     $('#termClearBtn')?.addEventListener('click', () => {
       if (!runtime.term) return;
       runtime.term.clear();
       runtime.term.write('\x1b[2J\x1b[H');
       runtime.lastChar = '\n';
+      if (runtime.status === 'linux') return;
       prompt();
     });
     $('#termChips')?.addEventListener('click', (event) => {
       const chip = event.target.closest('[data-term-cmd]');
       if (!chip) return;
+      if (runtime.status === 'linux') {
+        const client = nativeClient();
+        if (client && runtime.native.running) {
+          if (!runtime.native.encoder) runtime.native.encoder = new TextEncoder();
+          try { client.linuxWrite(bytesToBase64(runtime.native.encoder.encode(chip.dataset.termCmd + '\r'))); }
+          catch { /* session is closing */ }
+        }
+        return;
+      }
       if (runtime.running) { printLine('A command is already running.', yellow()); return; }
       printLine(chip.dataset.termCmd, dim(''));
       execute(chip.dataset.termCmd).catch((error) => {
@@ -933,6 +1522,8 @@
     });
     window.addEventListener('resize', () => fitNow());
     window.addEventListener('orientationchange', () => setTimeout(fitNow, 220));
+    window.addEventListener('pdl:workspace-reload', scheduleNativeSync);
+    refreshNativeStatus();
   }
 
   function getBufferText() {
@@ -954,9 +1545,19 @@
     execute: (line) => execute(line, { echo: true }),
     getBufferText,
     openBackendSheet,
+    openLinuxSheet,
+    startLinux: startNative,
+    stopLinux: stopNative,
+    runNativeCommand,
+    runCommand,
+    syncWorkspace: syncNativeWorkspace,
+    linuxStatus: refreshNativeStatus,
     setProject(projectId) {
-      runtime.projectId = projectId || null;
+      const next = projectId || null;
+      if (runtime.native.running && next !== runtime.projectId) stopNative({ quiet: true });
+      runtime.projectId = next;
       runtime.localCwd = '/';
+      try { nativeClient()?.linuxSetProject(next || ''); } catch { /* ignore */ }
     },
     state() {
       return {
@@ -965,7 +1566,13 @@
         cwd: runtime.status === 'connected' ? runtime.remoteCwd : runtime.localCwd,
         running: runtime.running,
         projectId: project() ? project().id : null,
-        url: runtime.config.url
+        url: runtime.config.url,
+        linux: {
+          available: runtime.native.available,
+          installed: runtime.native.installed,
+          installing: runtime.native.installing,
+          running: runtime.native.running
+        }
       };
     }
   };

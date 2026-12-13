@@ -1,8 +1,8 @@
 # Pocket Developer Lab
 
-An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, an xterm.js terminal with a real command backend, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
+An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, a real on-device Linux terminal, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
 
-## What is shipped (v1.2.1)
+## What is shipped (v1.3.0)
 
 ### 1. Build & Distribution
 - **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/pocket-developer-lab/releases/tag/apk-latest).
@@ -27,15 +27,16 @@ An AI-powered software development laboratory for Android — streaming AI chat,
 - **Project Doctor & Sandboxed JS Runner (`web/doctor.js`)**: Offline static scanner (JSON/JS/CSS/HTML syntax, secret leaks, missing relative assets) + AI diagnosis/fix/test generation + isolated sandboxed JS & `test()`/`assert()` runner.
 - **User Project APK Builder (`web/apk-builder.js`)**: Generates real Android Gradle projects (or uses native Android files) with custom `applicationId`, version, orientation, and `.github/workflows/pdl-build-apk.yml`, pushes & triggers real Gradle builds on GitHub Actions, or exports a complete Android Gradle ZIP.
 
-### 5. xterm.js Terminal Tab with a Real WebSocket Backend
-- **Terminal tab (`web/terminal.js` + `web/vendor/xterm.bundle.js`)**: full xterm.js emulator themed to the dark shell, with line editing, command history, Ctrl+C / Ctrl+L, tab completion, quick-command chips and a live connection indicator.
-- **Works offline against real project files**: `ls`, `cd`, `cat`, `grep`, `touch`, `mkdir`, `rm`, `echo`, `projects` / `use`, plus real `git status`, sandboxed `node <file.js>`, `test` and `doctor` through the existing project engine.
-- **Real execution backend (`server/terminal-server.mjs`)**: dependency-free Node WebSocket server that runs genuine `git`, `npm`, `npx`, `node`, `python3`, `pip`, `curl`, `java`, `gradle` and more inside a workspace, streaming stdout/stderr back line by line.
-- **Honest security model**: token authentication, command allowlist, no shell interpreter (pipes/redirection rejected), workspace-escape protection, per-command timeout, output cap, and cancellation. The access token is kept in the existing AES-GCM / Android KeyStore vault, not in plaintext `localStorage`. It is a development shell — run it in a container and use `wss://` when exposed publicly.
-- **Why a server is needed**: GitHub Pages is static and Android WebView has no Node runtime, so the PWA/APK cannot spawn `git` or `python3` themselves. The tab therefore ships a working local project shell out of the box and connects to a real backend when you provide one. No output is simulated.
+### 5. Real On-Device Linux Terminal (no root, no Termux)
+- **Bundled Ubuntu 24.04 userland + PRoot (`android/app/src/main/assets/linux/`)**: the APK ships a compressed Ubuntu Base 24.04 arm64 bootstrap (about 50 MB) that is extracted into app-private storage on first launch. It is executed with **PRoot** using `--link2symlink`, so no root, no chroot and no Termux install are required.
+- **Genuine programs run locally**: `bash`, `apt` / `apt-get`, `python3` 3.12, Node.js 18.19.1, `npm` 10.9.2, `curl`, `nano`, and anything else you install with apt. Nothing is faked — output is streamed from a real PTY.
+- **Real PTY (`android/pty/pdlpty.c`)**: a small NDK helper built on bionic `forkpty` provides a genuine `/dev/pts` terminal with ANSI colors, live `stty size` resize, Ctrl+C, and clean exit. The TypeScript-free xterm.js front-end talks to it over an `@JavascriptInterface` bridge, so no loopback WebSocket is needed (the page runs at `https://app.local`, where mixed-content rules would block `ws://`).
+- **Terminal UX (`web/terminal.js`)**: the **Linux** button installs/starts Ubuntu, shows extraction progress, auto-starts the shell after install, and supports restart / reinstall. Quick chips, `linux` as a command in the local shell, and reattach when returning to the tab are handled too.
+- **AI can run commands (`web/chat.js`)**: shell commands tagged ` ```run ` in an AI reply render a **Run** button that executes them in the real Ubuntu terminal; `/run <command>` does the same from the chat input. The assistant is instructed never to claim it ran something it did not.
+- **Portable fallback**: the original local project shell and the optional [`server/terminal-server.mjs`](server/terminal-server.mjs) WebSocket backend remain available on the web build and in the APK.
 
 ```bash
-# Start the real backend (Node 18+), then in the app: Terminal → Backend
+# Web build fallback: start the real backend (Node 18+), then Terminal → Backend
 PDL_TERM_TOKEN="$(openssl rand -hex 16)" node server/terminal-server.mjs
 # Default endpoint: ws://127.0.0.1:7681/term
 ```
@@ -63,8 +64,8 @@ node tests/terminal-server.test.mjs   # starts a real backend on a private port
 cd web-src && pnpm build              # rebuilds CodeMirror + xterm bundles
 ```
 
-The terminal backend and protocol are documented in [`server/README.md`](server/README.md).
+The terminal backend and protocol are documented in [`server/README.md`](server/README.md). The bundled Ubuntu userland, PRoot, Node.js and the rest of the third-party runtime are documented in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Bundled third-party components keep their own licenses.

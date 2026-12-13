@@ -28,11 +28,15 @@
   function codeBlock(lang, code) {
     const cleanLang = String(lang || '').trim();
     const label = cleanLang.startsWith('file:') ? cleanLang.slice(5) : cleanLang || 'code';
+    const runnable = /^(run|bash|sh|shell|console|zsh)$/i.test(cleanLang);
     return `
       <div class="md-code">
         <div class="md-code-head">
           <span>${escapeHtml(label)}</span>
-          <button type="button" class="md-copy" data-copy-code>Copy</button>
+          <span class="md-code-actions">
+            ${runnable ? '<button type="button" class="md-copy md-run" data-run-code>Run</button>' : ''}
+            <button type="button" class="md-copy" data-copy-code>Copy</button>
+          </span>
         </div>
         <pre><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>
       </div>`;

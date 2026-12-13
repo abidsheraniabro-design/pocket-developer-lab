@@ -324,7 +324,7 @@
           <span class="ai-meta">${esc(timeLabel(message.at))}${stopped ? ' · stopped' : ''}</span>
           <span class="ai-actions">
             ${hasText ? `<button type="button" class="ai-mini" data-copy-msg="${esc(message.id)}">Copy</button>` : ''}
-            ${isLast && !runtime.busy && !message.streaming ? `<button type="button" class="ai-mini" data-regen="${esc(message.id)}">Regenerate</button>` : ''}
+            ${isLast && !runtime.busy && !message.streaming && message.kind !== 'terminal' ? `<button type="button" class="ai-mini" data-regen="${esc(message.id)}">Regenerate</button>` : ''}
           </span>
         </div>
       </div>`;
@@ -430,14 +430,63 @@
       'You are Pocket AI, the assistant inside Pocket Developer Lab — a free, offline-first Android development environment.',
       'Answer in GitHub-flavored Markdown. Use fenced code blocks with language tags. Be direct, correct, and useful.',
       'When sharing runnable files, use fenced blocks tagged like ```file:relative/path.ext so the app can propose changes.',
+      'When a shell command should be executed on the device (for example npm install, npm run build, python3 app.py or apt install), put that command alone in a fenced ```run block. The app shows a Run button that executes it in the on-device Ubuntu terminal.',
       'Never claim you ran code, opened the internet, or deployed anything unless the user context explicitly shows it. If you are unsure, say so.',
       contextBlock ? `\nProject context follows.\n\n${contextBlock}` : ''
     ].filter(Boolean).join('\n\n');
   }
 
+  async function runChatCommand(command) {
+    const line = String(command || '').trim();
+    if (!line) return { ok: false, error: 'Usage: /run <command>' };
+    if (runtime.busy) return { ok: false, error: 'Still generating. Stop the current response first.' };
+    const session = currentSession();
+    session.messages.push({ id: uid('m'), role: 'user', text: 'Run in Ubuntu: `' + line + '`', at: Date.now() });
+    autoTitle(session, line);
+    touch(session);
+    saveSessions();
+    render();
+    scrollToBottom();
+
+    const assistant = {
+      id: uid('m'),
+      role: 'assistant',
+      text: '',
+      at: Date.now(),
+      provider: '',
+      model: '',
+      kind: 'terminal',
+      streaming: true
+    };
+    session.messages.push(assistant);
+    render();
+    scrollToBottom();
+
+    window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'terminal' } }));
+    try { window.PDLTerminal?.open(); } catch { /* ignore */ }
+    try {
+      const result = await window.PDLTerminal.runCommand(line, { echo: true });
+      assistant.text = '```\n' + (result.output || '(no output)') + '\n```\n\nExit code **' + result.code + '**'
+        + (result.truncated ? ' · output truncated at 1 MB' : '')
+        + (result.ms ? ` · ${Math.round(result.ms / 100) / 10}s` : '');
+    } catch (error) {
+      assistant.text = 'The command did not run.';
+      assistant.error = error && error.message ? error.message : String(error);
+    }
+    assistant.streaming = false;
+    touch(session);
+    saveSessions();
+    render();
+    scrollToBottom();
+    return { ok: !assistant.error, error: assistant.error };
+  }
+
   async function send(rawText) {
     const text = String(rawText || '').trim();
     if (!text) return { ok: false, error: 'Type a message first.' };
+    if (/^\/run\s+/i.test(text)) {
+      return runChatCommand(text.replace(/^\/run\s+/i, ''));
+    }
     return generate(text, { appendUser: true });
   }
 
@@ -881,7 +930,29 @@
         return;
       }
       const regen = event.target.closest('[data-regen]');
-      if (regen) regenerate(regen.dataset.regen);
+      if (regen) { regenerate(regen.dataset.regen); return; }
+      const run = event.target.closest('[data-run-code]');
+      if (run) {
+        const block = run.closest('.md-code');
+        const code = block?.querySelector('pre code')?.textContent || '';
+        if (!code.trim()) return;
+        if (!window.PDLTerminal?.runCommand) { toast('Native Linux is unavailable'); return; }
+        const original = run.textContent;
+        run.disabled = true;
+        run.textContent = 'Running…';
+        window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'terminal' } }));
+        try { window.PDLTerminal.open(); } catch { /* ignore */ }
+        try {
+          const result = await window.PDLTerminal.runCommand(code.trim(), { echo: true });
+          run.textContent = result.code === 0 ? 'Ran ✓' : `Exit ${result.code}`;
+          toast(result.code === 0 ? 'Command finished' : `Command exited with code ${result.code}`);
+        } catch (error) {
+          run.textContent = 'Run failed';
+          toast(error && error.message ? error.message : 'Run failed');
+        }
+        run.disabled = false;
+        setTimeout(() => { if (run.isConnected) run.textContent = original; }, 3200);
+      }
     });
 
     document.addEventListener('click', (event) => {

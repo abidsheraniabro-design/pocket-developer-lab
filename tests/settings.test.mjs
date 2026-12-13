@@ -109,6 +109,18 @@ test('chat has model usage, plan, reasoning, auto and prompt controls', () => {
   assert.match(chat, /Do not reveal hidden chain-of-thought/);
 });
 
+test('Google login uses the supported Gemini CLI browser flow', () => {
+  const chat = text('web/chat.js');
+  assert.match(chat, /data-connect-harness/);
+  assert.match(chat, /signInHarness\(providerId\)/);
+  const gmail = text('web/gmail.js');
+  assert.match(gmail, /connectGeminiWithGoogle/);
+  assert.match(gmail, /official Gemini CLI/);
+  const harness = text('web/harnesses.js');
+  assert.match(harness, /oauth-personal/);
+  assert.match(harness, /credentials will be cached locally|authenticated and Ready/);
+});
+
 test('service worker and version stay in sync', () => {
   const sw = text('web/sw.js');
   assert.match(sw, /ql-shell-v1\.4\.0/);

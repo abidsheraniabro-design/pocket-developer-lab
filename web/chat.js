@@ -750,13 +750,12 @@
     const freeProviders = window.PDLProviders.PROVIDERS.filter((p) => !connectedIds.has(p.id) && p.tier !== 'paid');
     const paidProviders = window.PDLProviders.PROVIDERS.filter((p) => !connectedIds.has(p.id) && p.tier === 'paid');
 
-    const providerRow = (provider) => `
-      <button type="button" class="picker-connect" data-connect="${esc(provider.id)}">
+    const providerRow = (provider) => `<button type="button" class="picker-connect" ${provider.isHarness ? `data-connect-harness="${esc(provider.id)}"` : `data-connect="${esc(provider.id)}"`}>
         <span class="picker-connect-main">
           <strong>${esc(provider.name)}</strong>
-          <small>${esc(provider.pricing)}</small>
+          <small>${provider.isHarness ? 'Sign in in the browser — no API key' : esc(provider.pricing)}</small>
         </span>
-        <span class="picker-tier">${esc(provider.tierLabel)}</span>
+        <span class="picker-tier">${provider.isHarness ? 'Sign in' : esc(provider.tierLabel)}</span>
       </button>`;
 
     openSheet('Choose model', `
@@ -794,6 +793,14 @@
         const providerId = connect.dataset.connect;
         closeSheet();
         window.PDLStudios.openProviderSheet(providerId);
+        return;
+      }
+      const harness = event.target.closest('[data-connect-harness]');
+      if (harness) {
+        const providerId = harness.dataset.connectHarness;
+        closeSheet();
+        if (window.QLHarnesses?.signInHarness) window.QLHarnesses.signInHarness(providerId);
+        else toast('Browser sign-in is available in the Android APK.');
         return;
       }
       if (event.target.closest('[data-open-providers]')) {

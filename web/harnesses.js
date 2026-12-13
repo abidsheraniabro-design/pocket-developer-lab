@@ -226,7 +226,7 @@
     const nat = native();
     if (!nat) {
       if (harnessId === 'gemini-cli') {
-        window.PDLGmail?.openAiStudioForKey?.();
+        toast('Official Google browser sign-in is available in the Android APK. The web build uses the API-key fallback.');
       } else {
         window.PDLStudios?.openProviderSheet?.(meta.fallbackProvider || 'openrouter');
       }

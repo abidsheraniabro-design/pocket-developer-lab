@@ -172,7 +172,7 @@
         <div class="kv"><span>Gemini AI</span><span>${geminiReady ? 'connected' : 'tap below for free key'}</span></div>
         <p class="fine">Your Gmail account is linked on this device. No manual login needed on future launches.</p>
         <div class="btn-row" style="margin-top:12px">
-          ${!geminiReady ? '<button type="button" class="btn primary" id="qlAiStudioBtn">Enable Gemini AI (Free)</button>' : ''}
+          ${!geminiReady ? '<button type="button" class="btn primary" id="qlGoogleGeminiBtn">Connect Gemini with Google</button>' : ''}
           <button type="button" class="btn ghost" id="qlAutoClipBtn">Auto-detect copied key</button>
         </div>
         <div class="btn-row" style="margin-top:8px">
@@ -180,7 +180,7 @@
           <button type="button" class="btn ghost" id="qlDisconnectGmailBtn" style="color:#ff9b9b;border-color:rgba(255,115,115,.25)">Disconnect</button>
         </div>
       `);
-      $('#qlAiStudioBtn')?.addEventListener('click', openAiStudioForKey);
+      $('#qlGoogleGeminiBtn')?.addEventListener('click', connectGeminiWithGoogle);
       $('#qlAutoClipBtn')?.addEventListener('click', () => tryAutoConnectClipboard({ silent: false }));
       $('#qlSwitchGmailBtn')?.addEventListener('click', () => {
         window.PDLShell?.closeSheet?.();
@@ -214,7 +214,8 @@
         </div>
       </form>
       <div class="hr"></div>
-      <button type="button" class="btn ghost full" id="qlWebAiStudioBtn">Get free Gemini key with Gmail (AI Studio)</button>
+      <button type="button" class="btn ghost full" id="qlWebGeminiBtn">Connect Gemini with Google</button>
+      <p class="fine">On the Android APK, the official Gemini CLI browser flow stores its own credential privately and refreshes it. The web build needs a supported API-key fallback.</p>
       <button type="button" class="btn ghost full" id="qlWebClipBtn" style="margin-top:8px">Auto-detect copied API key</button>
     `);
     $('#qlWebGmailForm')?.addEventListener('submit', (e) => {
@@ -225,8 +226,17 @@
       window.PDLShell?.closeSheet?.();
       toast(`Connected ${email}`);
     });
-    $('#qlWebAiStudioBtn')?.addEventListener('click', openAiStudioForKey);
+    $('#qlWebGeminiBtn')?.addEventListener('click', connectGeminiWithGoogle);
     $('#qlWebClipBtn')?.addEventListener('click', () => tryAutoConnectClipboard({ silent: false }));
+  }
+
+  function connectGeminiWithGoogle() {
+    window.PDLShell?.closeSheet?.();
+    if (window.QLHarnesses?.signInHarness) {
+      window.QLHarnesses.signInHarness('gemini-cli');
+      return;
+    }
+    toast('Install the Android APK for official Google browser sign-in.');
   }
 
   function onAccount(raw) {
@@ -277,6 +287,7 @@
     disconnect,
     openSheet: openGmailSheet,
     openAiStudioForKey,
+    connectGeminiWithGoogle,
     tryAutoConnectClipboard,
     maybeAutoConnectOnBoot,
     onAccount,

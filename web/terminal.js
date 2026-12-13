@@ -186,10 +186,6 @@
 
   /* --------------------------- websocket layer -------------------------- */
 
-  function isSecurePage() {
-    return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  }
-
   function connect({ silent = false } = {}) {
     const url = runtime.config.url.trim();
     const token = runtime.config.token.trim();
@@ -506,7 +502,7 @@
       const target = normalizePath(runtime.localCwd, args[0] || '/');
       if (target === '/') { runtime.localCwd = '/'; printLine('/', dim('')); return; }
       const prefix = target.slice(1) + '/';
-      const exists = files.some((f) => f.path === target.slice(1) || f.path.startsWith(prefix));
+      const exists = files.some((f) => (f.isDir && f.path === target.slice(1)) || f.path.startsWith(prefix));
       if (!exists) { printLine('No such directory: ' + target, red()); return; }
       runtime.localCwd = target;
       printLine(target, dim(''));
@@ -562,10 +558,20 @@
     }
 
     if (cmd === 'rm') {
-      if (!args[0]) { printLine('Usage: rm <path>', red()); return; }
-      const target = normalizePath(runtime.localCwd, args[0]).slice(1);
-      if (!files.some((f) => f.path === target)) { printLine('No such file: ' + target, red()); return; }
-      await window.PDLVault.deleteProjectFile(active.id, target);
+      const recursive = args.includes('-r') || args.includes('-rf');
+      const targetArg = args.find((a) => !a.startsWith('-'));
+      if (!targetArg) { printLine('Usage: rm <path>  (rm -r <folder>)', red()); return; }
+      const target = normalizePath(runtime.localCwd, targetArg).slice(1);
+      const exact = files.find((f) => f.path === target);
+      const children = files.filter((f) => f.path.startsWith(target + '/'));
+      if (!exact && !children.length) { printLine('No such file: ' + target, red()); return; }
+      if ((exact?.isDir || children.length) && !recursive) {
+        printLine(target + ' is a directory. Use: rm -r ' + target, yellow());
+        return;
+      }
+      for (const file of [exact, ...children].filter(Boolean)) {
+        await window.PDLVault.deleteProjectFile(active.id, file.path);
+      }
       window.dispatchEvent(new CustomEvent('pdl:workspace-reload', { detail: { projectId: active.id } }));
       printLine('Removed ' + target, green());
       return;
@@ -640,8 +646,6 @@
       prompt();
     });
   }
-
-  function promptAgain() { prompt(); }
 
   /* ----------------------------- line input ---------------------------- */
 

@@ -61,8 +61,17 @@ PDL_TERM_TOKEN="$(openssl rand -hex 16)" node server/terminal-server.mjs
 for f in web/*.js; do node --check "$f"; done
 node tests/core.test.mjs
 node tests/terminal-server.test.mjs   # starts a real backend on a private port
+node --test tests/native-bundle.test.mjs  # checks the bundled PRoot/Ubuntu assets
 cd web-src && pnpm build              # rebuilds CodeMirror + xterm bundles
 ```
+
+### Linux runtime requirements
+
+- Android 10 or newer, arm64 device. The bundled userland is Ubuntu Base 24.04 arm64.
+- About 400 MB of free app storage for the one-time extraction (≈300 MB installed). The APK itself is about 51 MB; no first-run download is needed.
+- `targetSdk` is 28 on purpose: Android 10+ only allows executing binaries from app-private storage for apps targeting API 28 or lower. That makes the APK suitable for sideloading, not for publishing on Google Play (which requires a newer target).
+- Reinstalling from the Linux sheet erases the extracted rootfs, including packages installed with `apt`.
+- The runtime is device-local. Network access works through the device's DNS servers, but nothing is exposed to other apps.
 
 The terminal backend and protocol are documented in [`server/README.md`](server/README.md). The bundled Ubuntu userland, PRoot, Node.js and the rest of the third-party runtime are documented in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

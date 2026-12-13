@@ -2,7 +2,7 @@
 
 An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, a real on-device Linux terminal, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
 
-## What is shipped (v1.4.0)
+## What is shipped (v1.4.1)
 
 ### 1. Build & Distribution
 - **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/quantum-lab/releases/tag/apk-latest).

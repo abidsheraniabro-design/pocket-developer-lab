@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const PREFS_KEY = 'pdl.prefs.v1';
   const NET_LOG_LIMIT = 200;
 
@@ -965,6 +965,7 @@
 
   function sectionChangelog() {
     const entries = [
+      ['1.4.1', 'IMPROVED', 'Update notifications', 'Old installed versions are notified after Quantum Lab updates; Android also shows a local system notification.'],
       ['1.4.0', 'NEW', 'Settings & Preferences', 'AntiGem-style settings hub with themes, appearance scaling, terminal, backups, permissions, diagnostics, Jarvis voice controls, runtime and about pages.'],
       ['1.3.2', 'IMPROVED', 'Quantum Lab rename', 'Repository, PWA, APK pipeline and all live URLs renamed to quantum-lab.'],
       ['1.3.0', 'NEW', 'Glass pyramid icon', 'New adaptive launcher icon and matching PWA icons at 192/512/maskable.'],

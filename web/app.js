@@ -5,6 +5,8 @@
   const REPO = 'abidsheraniabro-design/quantum-lab';
   const REPO_URL = `https://github.com/${REPO}`;
   const RUN_CACHE_KEY = 'pdl.build.run.v1';
+  const APP_VERSION = '1.4.1';
+  const APP_VERSION_KEY = 'ql.app.version';
   const IS_SHELL = /PocketDevLab\//.test(navigator.userAgent);
 
   const TOOLS = [
@@ -58,6 +60,31 @@
     }, 2600);
   }
   window.PDLNotify = toast;
+
+  function notifyAppUpdate() {
+    let previous = '';
+    try { previous = localStorage.getItem(APP_VERSION_KEY) || ''; } catch { /* private mode */ }
+    try { localStorage.setItem(APP_VERSION_KEY, APP_VERSION); } catch { /* private mode */ }
+    if (!previous || previous === APP_VERSION) return;
+    const message = `Quantum Lab updated to v${APP_VERSION}`;
+    toast(`${message} · reload complete`);
+    try { window.PDLNative?.notifyAppUpdate?.(APP_VERSION, message); } catch { /* browser/PWA */ }
+  }
+
+  function watchServiceWorker(registration) {
+    const announce = () => {
+      if (navigator.serviceWorker.controller) toast('A new Quantum Lab update is ready. Reload the app to use it.');
+    };
+    if (registration.waiting) announce();
+    registration.addEventListener('updatefound', () => {
+      const worker = registration.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed') announce();
+      });
+    });
+    registration.update().catch(() => {});
+  }
 
   function openSheet(title, html) {
     $('#sheetTitle').textContent = title;
@@ -190,6 +217,7 @@
     }
     state.runState = 'loading';
     renderBuild();
+    notifyAppUpdate();
     try {
       const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/android.yml/runs?per_page=1`, {
         headers: { Accept: 'application/vnd.github+json' }
@@ -807,7 +835,7 @@
     window.PDLGmail?.maybeAutoConnectOnBoot?.();
 
     if (!IS_SHELL && 'serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then(watchServiceWorker).catch(() => {});
     }
   }
 

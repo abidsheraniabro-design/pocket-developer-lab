@@ -2,6 +2,9 @@ package com.pocketdevlab.app;
 
 import android.accounts.AccountManager;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -72,6 +75,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 4127;
     private static final int REQ_EXPORT_FILE = 4128;
     private static final int REQ_GMAIL_PICKER = 4129;
+    private static final String UPDATE_CHANNEL = "quantum_lab_updates";
 
     private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
     private static final String KEY_ALIAS = "pdl_vault_aes_v1";
@@ -552,6 +556,33 @@ public class MainActivity extends Activity {
                 Log.e(TAG, "APK install handoff failed", e);
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean notifyAppUpdate(String version, String message) {
+            String safeVersion = version == null || version.trim().isEmpty() ? "latest" : version.trim();
+            String safeMessage = message == null || message.trim().isEmpty()
+                    ? "Quantum Lab has been updated."
+                    : message.trim();
+            runOnUiThread(() -> {
+                NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (manager == null) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    NotificationChannel channel = new NotificationChannel(
+                            UPDATE_CHANNEL, "Quantum Lab updates", NotificationManager.IMPORTANCE_DEFAULT);
+                    manager.createNotificationChannel(channel);
+                }
+                Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                        ? new Notification.Builder(MainActivity.this, UPDATE_CHANNEL)
+                        : new Notification.Builder(MainActivity.this);
+                builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle("Quantum Lab updated")
+                        .setContentText(safeMessage)
+                        .setAutoCancel(true)
+                        .setStyle(new Notification.BigTextStyle().bigText(safeMessage + " (v" + safeVersion + ")"));
+                manager.notify(1401, builder.build());
+            });
+            return true;
         }
 
         /* ---------------- bundled Linux runtime (PRoot) ---------------- */

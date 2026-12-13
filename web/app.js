@@ -491,7 +491,12 @@
     if (vLabel) vLabel.textContent = window.PDLVault.vaultBackendLabel();
 
     const themeLine = $('#themeLine');
-    if (themeLine) themeLine.textContent = window.PDLVault.getTheme() === 'light' ? 'Light theme' : 'Dark theme';
+    if (themeLine) {
+      const p = window.PDLSettings?.prefs?.();
+      const mode = p?.theme?.mode || (window.PDLVault.getTheme() === 'light' ? 'light' : 'dark');
+      const palette = p?.theme?.palette ? p.theme.palette.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Quantum';
+      themeLine.textContent = `${mode[0].toUpperCase() + mode.slice(1)} · ${palette} · all settings`;
+    }
   }
 
   /* ---------------- storage / install / clear ---------------- */
@@ -580,6 +585,7 @@
       case 'security': window.PDLStudios.openSecurityAuditSheet(); break;
       case 'plans': window.PDLStudios.openPlansSheet(); break;
       case 'storage': openStorageSheet(); break;
+      case 'settings': window.PDLSettings?.open?.(); break;
       case 'toggle-theme': {
         const next = window.PDLVault.getTheme() === 'light' ? 'dark' : 'light';
         window.PDLVault.setTheme(next);
@@ -671,7 +677,7 @@
     }
   });
 
-  $('#themeBtn')?.addEventListener('click', () => handleAction('toggle-theme'));
+  $('#themeBtn')?.addEventListener('click', () => window.PDLSettings?.open?.());
 
   $('#refreshBtn')?.addEventListener('click', async () => {
     const btn = $('#refreshBtn');
@@ -737,7 +743,10 @@
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeSheet();
+    if (event.key !== 'Escape') return;
+    const sheet = $('#sheetWrap');
+    if (sheet && !sheet.hidden) { closeSheet(); return; }
+    window.PDLSettings?.close?.();
   });
 
   window.addEventListener('hashchange', () => {

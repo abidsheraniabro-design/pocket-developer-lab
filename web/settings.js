@@ -1,0 +1,1939 @@
+/* Quantum Lab — Settings & Preferences (AntiGem-style, 30+ sections) */
+(() => {
+  'use strict';
+
+  const APP_VERSION = '1.4.0';
+  const PREFS_KEY = 'pdl.prefs.v1';
+  const NET_LOG_LIMIT = 200;
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (id, cls = '') => `<svg class="ico ${cls}"><use href="#i-${id}"/></svg>`;
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+
+  /* ---------------- preferences ---------------- */
+
+  const DEFAULTS = {
+    version: 1,
+    theme: { mode: 'dark', palette: 'quantum' },
+    appearance: {
+      chatScale: 1,
+      wrapCode: true,
+      reduceMotion: false,
+      compactChat: false,
+      showTopIcons: true
+    },
+    servers: { mode: 'local' },
+    terminal: {
+      fontSize: 12.5,
+      cursor: 'bar',
+      blink: true,
+      scrollback: 4000,
+      palette: 'quantum'
+    },
+    permissions: {
+      policy: 'balanced',
+      autoRun: true,
+      reviewEdits: true,
+      sandbox: false,
+      externalFiles: 'ask',
+      approvalScope: 'once',
+      rules: []
+    },
+    agents: {
+      enabled: { architect: true, developer: true, debugger: true, tester: true },
+      globalContext: '',
+      vibrate: true
+    },
+    jarvis: {
+      enabled: false,
+      agent: 'chat',
+      userName: '',
+      persona: '',
+      wakePhrase: 'Hey Jarvis',
+      continuous: false,
+      autoSend: true,
+      sendPhrase: 'send it',
+      cancelPhrase: 'never mind',
+      speechEngine: 'browser',
+      voice: true,
+      rate: 1,
+      pitch: 1,
+      quiet: false,
+      announceTasks: true,
+      approvals: false,
+      keepAwake: true,
+      orb: 'aurora',
+      screenContext: false,
+      memory: true
+    },
+    slashCommands: [],
+    mcpServers: [],
+    diagnostics: { hud: false, netInspector: true },
+    claudeMemory: '',
+    projectOverrides: {}
+  };
+
+  function merge(base, patch) {
+    if (Array.isArray(base) || Array.isArray(patch)) return patch === undefined ? clone(base) : clone(patch);
+    if (base && typeof base === 'object' && patch && typeof patch === 'object') {
+      const out = {};
+      Object.keys(base).forEach((key) => { out[key] = clone(base[key]); });
+      Object.keys(patch).forEach((key) => {
+        out[key] = key in base ? merge(base[key], patch[key]) : clone(patch[key]);
+      });
+      return out;
+    }
+    return patch === undefined ? base : patch;
+  }
+
+  function loadPrefs() {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch { /* ignore */ }
+    const prefs = merge(DEFAULTS, stored && typeof stored === 'object' ? stored : {});
+    if (!stored) {
+      try { prefs.theme.mode = window.PDLVault?.getTheme?.() === 'light' ? 'light' : 'dark'; } catch { /* ignore */ }
+    }
+    if (!Array.isArray(prefs.permissions.rules)) prefs.permissions.rules = [];
+    if (!Array.isArray(prefs.slashCommands)) prefs.slashCommands = [];
+    if (!Array.isArray(prefs.mcpServers)) prefs.mcpServers = [];
+    return prefs;
+  }
+
+  let prefs = loadPrefs();
+
+  function persist() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('pdl:prefs-change', { detail: { prefs } }));
+  }
+
+  function setPath(path, value) {
+    const parts = String(path).split('.');
+    let node = prefs;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      if (!node[parts[i]] || typeof node[parts[i]] !== 'object') node[parts[i]] = {};
+      node = node[parts[i]];
+    }
+    node[parts[parts.length - 1]] = value;
+    persist();
+    applyPrefs();
+    return value;
+  }
+
+  function patchPrefs(patch) {
+    prefs = merge(prefs, patch);
+    persist();
+    applyPrefs();
+  }
+
+  /* ---------------- palettes (25 built-in, AntiGem-style) ---------------- */
+
+  function rgba(hex, alpha) {
+    const raw = String(hex).replace('#', '');
+    const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+    const n = parseInt(full, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+
+  function palette(id, mode, name, bg, bg2, surface2, text, muted, accent) {
+    return {
+      id, mode, name,
+      vars: {
+        '--bg': bg,
+        '--bg-2': bg2,
+        '--surface': mode === 'light' ? 'rgba(255, 255, 255, 0.92)' : 'rgba(20, 26, 36, 0.86)',
+        '--surface-2': surface2,
+        '--line': mode === 'light' ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.08)',
+        '--line-strong': mode === 'light' ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.14)',
+        '--text': text,
+        '--muted': muted,
+        '--accent': accent,
+        '--accent-soft': rgba(accent, 0.14)
+      }
+    };
+  }
+
+  const PALETTES = [
+    palette('quantum', 'dark', 'Quantum', '#070b10', '#0a1018', '#121b26', '#e8eef6', '#8d9bad', '#3ddc97'),
+    palette('porcelain', 'light', 'Porcelain', '#f6f1e7', '#ffffff', '#ece5d8', '#1c1917', '#6b6259', '#b45309'),
+    palette('lavender', 'light', 'Lavender', '#f4f0fb', '#ffffff', '#e9e2f7', '#231b33', '#645a78', '#7c3aed'),
+    palette('sky', 'light', 'Sky', '#eef7ff', '#ffffff', '#ddecfa', '#0c2438', '#4d667a', '#0284c7'),
+    palette('sakura', 'light', 'Sakura', '#fff1f5', '#ffffff', '#fbe1ea', '#3a1424', '#7d5564', '#db2777'),
+    palette('mint', 'light', 'Mint', '#effaf4', '#ffffff', '#dcf3e6', '#0d2a1d', '#4f6f60', '#059669'),
+    palette('linen', 'light', 'Linen', '#f7f5f0', '#ffffff', '#ece9e1', '#1f1d19', '#6b675f', '#a16207'),
+    palette('paper', 'light', 'Paper', '#f4ecd8', '#fffaf0', '#e8ddc3', '#2a2115', '#6f6250', '#92400e'),
+    palette('solarized-light', 'light', 'Solarized Light', '#fdf6e3', '#fffbf0', '#eee8d5', '#073642', '#657b83', '#268bd2'),
+    palette('obsidian', 'dark', 'Obsidian', '#050507', '#0a0a10', '#14141c', '#eceeff', '#8b8da6', '#8b95ff'),
+    palette('graphite', 'dark', 'Graphite', '#121212', '#191919', '#242424', '#f2f0ec', '#a3a09a', '#f5b55b'),
+    palette('midnight', 'dark', 'Midnight', '#000000', '#06080c', '#11161d', '#f1f5f9', '#7d8a99', '#22d3ee'),
+    palette('high-contrast', 'dark', 'High Contrast', '#000000', '#000000', '#1a1a1a', '#ffffff', '#d4d4d4', '#ffd400'),
+    palette('amber-night', 'dark', 'Amber Night', '#0d0b07', '#14100a', '#211a11', '#f5edde', '#a89a82', '#ffb347'),
+    palette('mocha', 'dark', 'Mocha', '#1b1418', '#221a1f', '#2e232a', '#f4e8ee', '#a8929d', '#f0a6ca'),
+    palette('neon-city', 'dark', 'Neon City', '#080b1a', '#0d1226', '#161c38', '#eef1ff', '#8b93b8', '#a855f7'),
+    palette('aurora', 'dark', 'Aurora', '#061014', '#0a171c', '#12252c', '#e6f6f4', '#87a5a3', '#2dd4bf'),
+    palette('nord', 'dark', 'Nord', '#2e3440', '#353c4a', '#3f4859', '#eceff4', '#aeb8c8', '#88c0d0'),
+    palette('dracula', 'dark', 'Dracula', '#282a36', '#303342', '#3a3d4f', '#f8f8f2', '#a8a8b8', '#ff79c6'),
+    palette('velvet', 'dark', 'Velvet', '#241321', '#2d1929', '#3a2034', '#fbeaf5', '#b394a7', '#e879f9'),
+    palette('deep-ocean', 'dark', 'Deep Ocean', '#071527', '#0a1c33', '#102844', '#e8f3ff', '#87a3bf', '#38bdf8'),
+    palette('ember', 'dark', 'Ember', '#1a0f0b', '#22150f', '#2f1e15', '#f8ece5', '#b39b8e', '#fb923c'),
+    palette('forest', 'dark', 'Forest', '#07130d', '#0a1a12', '#10251a', '#e9f6ee', '#8aa898', '#4ade80'),
+    palette('sunset', 'dark', 'Sunset', '#1a0e16', '#22131d', '#301b28', '#f9ecf2', '#b394a3', '#fb7185'),
+    palette('solarized-dark', 'dark', 'Solarized Dark', '#002b36', '#00323f', '#0a3d4a', '#eee8d5', '#93a1a1', '#b58900')
+  ];
+  const PALETTE_MAP = Object.fromEntries(PALETTES.map((p) => [p.id, p]));
+  const PALETTE_VARS = ['--bg', '--bg-2', '--surface', '--surface-2', '--line', '--line-strong', '--text', '--muted', '--accent', '--accent-soft'];
+
+  function paletteName(id) {
+    return (PALETTE_MAP[id] || PALETTE_MAP.quantum).name;
+  }
+
+  /* ---------------- apply prefs ---------------- */
+
+  const systemLight = () => {
+    try { return window.matchMedia('(prefers-color-scheme: light)').matches; } catch { return false; }
+  };
+
+  function applyPrefs() {
+    const root = document.documentElement;
+    const mode = prefs.theme.mode;
+    const effective = mode === 'auto' ? (systemLight() ? 'light' : 'dark') : mode;
+    try { window.PDLVault?.setTheme?.(effective); } catch { /* ignore */ }
+    root.classList.toggle('theme-light', effective === 'light');
+
+    PALETTE_VARS.forEach((name) => root.style.removeProperty(name));
+    const pal = PALETTE_MAP[prefs.theme.palette] || PALETTE_MAP.quantum;
+    if (pal.id !== 'quantum') {
+      Object.entries(pal.vars).forEach(([name, value]) => root.style.setProperty(name, value));
+      root.style.colorScheme = effective === 'light' ? 'light' : 'dark';
+    } else {
+      root.style.removeProperty('color-scheme');
+    }
+    root.dataset.palette = pal.id;
+    root.dataset.themeMode = mode;
+
+    const scale = Math.min(1.6, Math.max(0.75, Number(prefs.appearance.chatScale) || 1));
+    root.style.setProperty('--chat-scale', String(scale));
+    root.classList.toggle('set-wrap-code', !!prefs.appearance.wrapCode);
+    root.classList.toggle('set-reduce-motion', !!prefs.appearance.reduceMotion);
+    root.classList.toggle('set-compact-chat', !!prefs.appearance.compactChat);
+    root.classList.toggle('set-hide-top-icons', prefs.appearance.showTopIcons === false);
+
+    try { window.PDLTerminal?.applyDisplayPrefs?.(prefs.terminal); } catch { /* ignore */ }
+    try { window.PDLAgents && (window.PDLAgents.runtime.autoApply = !prefs.permissions.reviewEdits); } catch { /* ignore */ }
+
+    applyJarvis();
+    applyHud();
+  }
+
+  /* ---------------- palette rendering helpers ---------------- */
+
+  function swatch(p) {
+    const v = p.vars;
+    return `<span class="palette-swatch" style="background:${v['--bg']};border-color:${v['--line-strong']}">
+      <span style="background:${v['--accent']}"></span>
+      <span style="background:${v['--text']}"></span>
+      <span style="background:${v['--muted']}"></span>
+    </span>`;
+  }
+
+  /* ---------------- generic UI builders ---------------- */
+
+  function badge(text, tone = '') {
+    return `<span class="set-badge ${tone}">${esc(text)}</span>`;
+  }
+
+  function toggleRow(title, sub, path, checked, { disabled = false, badgeText = '' } = {}) {
+    return `<label class="settings-row${disabled ? ' is-disabled' : ''}">
+      <span class="settings-row-main"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      ${badgeText ? badge(badgeText) : ''}
+      <span class="switch"><input type="checkbox" data-pref="${esc(path)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} /><span class="switch-knob"></span></span>
+    </label>`;
+  }
+
+  function navRow(section) {
+    const value = typeof section.badge === 'function' ? section.badge() : (section.badge || '');
+    return `<button type="button" class="settings-row" data-set-section="${esc(section.id)}">
+      <span class="set-ico">${icon(section.icon)}</span>
+      <span class="settings-row-main"><strong>${esc(section.title)}</strong><small>${esc(section.subtitle)}</small></span>
+      ${value ? badge(value) : ''}
+      ${icon('chevron', 'set-chev')}
+    </button>`;
+  }
+
+  function field(label, inner, hint = '') {
+    return `<div class="set-field"><label>${esc(label)}</label>${inner}${hint ? `<p class="set-hint">${esc(hint)}</p>` : ''}</div>`;
+  }
+
+  function textInput(path, value, placeholder = '', type = 'text') {
+    return `<input type="${esc(type)}" data-pref="${esc(path)}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false" />`;
+  }
+
+  function card(title, body, sub = '', extra = '') {
+    return `<section class="set-card">
+      <div class="set-card-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${extra}</div>
+      <div class="set-card-body">${body}</div>
+    </section>`;
+  }
+
+  function note(text) {
+    return `<p class="set-note">${text}</p>`;
+  }
+
+  function kv(label, value) {
+    return `<div class="kv"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+  }
+
+  function unavailable(title, sub, what) {
+    return `<div class="settings-row is-disabled">
+      <span class="settings-row-main"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>
+      ${badge(what || 'Not in this build', 'warn')}
+    </div>`;
+  }
+
+  function providerStatus(providerId) {
+    try {
+      const st = window.PDLProviders.getProviderState(providerId);
+      if (!st) return { connected: false, label: 'unknown', model: '' };
+      return { connected: !!st.connected, label: st.connected ? 'connected' : 'not connected', model: st.customModel || st.models?.[0]?.id || '' };
+    } catch { return { connected: false, label: 'unknown', model: '' }; }
+  }
+
+  function providerAction(providerId) {
+    return `<button type="button" class="btn ghost sm" data-set-provider="${esc(providerId)}">Configure</button>`;
+  }
+
+  function openUrl(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function download(filename, mime, data) {
+    const blob = new Blob([data], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+    const mb = bytes / (1024 * 1024);
+    if (mb < 1) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    if (mb < 1024) return `${mb.toFixed(1)} MB`;
+    return `${(mb / 1024).toFixed(2)} GB`;
+  }
+
+  /* ---------------- sections ---------------- */
+
+  function sectionThemes() {
+    const mode = prefs.theme.mode;
+    const grouped = PALETTES.reduce((acc, p) => { (acc[p.mode] = acc[p.mode] || []).push(p); return acc; }, {});
+    return `
+      <p class="set-lede">Light and dark mode, plus the full 25-palette gallery. Palettes change the app background, surfaces and accent colour.</p>
+      <div class="set-seg" id="themeModeSeg">
+        ${['auto', 'light', 'dark'].map((m) => `<button type="button" data-theme-mode="${m}" class="${mode === m ? 'is-active' : ''}">${m === 'auto' ? 'Auto (System)' : m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
+      </div>
+      ${note('Auto follows your Android system-wide light/dark setting.')}
+      ${['dark', 'light'].map((kind) => `
+        <h3 class="set-h">${kind === 'dark' ? 'Dark themes' : 'Light themes'} <span>${grouped[kind].length}</span></h3>
+        <div class="palette-grid">
+          ${grouped[kind].map((p) => `<button type="button" class="palette-card ${prefs.theme.palette === p.id ? 'is-active' : ''}" data-palette="${p.id}">
+            ${swatch(p)}
+            <span class="palette-name">${esc(p.name)}</span>
+            ${prefs.theme.palette === p.id ? icon('check', 'palette-check') : ''}
+          </button>`).join('')}
+        </div>`).join('')}
+      ${note('Quantum is the default palette. Every palette is local and works offline.')}
+    `;
+  }
+
+  function sectionAppearance() {
+    const p = prefs.appearance;
+    const pct = Math.round(p.chatScale * 100);
+    return `
+      <p class="set-lede">Scales messages, markdown and code blocks together, so long answers stay readable.</p>
+      ${card('Chat text scaling', `
+        <div class="set-range-head"><span>Size</span><strong id="scalePct">${pct}%</strong></div>
+        <input type="range" id="scaleRange" min="75" max="160" step="5" value="${pct}" data-pref-live="chatScale" />
+        <div class="set-chips" id="scalePresets">
+          ${[['Small', 85], ['Normal', 100], ['Medium', 115], ['Large', 130], ['Huge', 150]].map(([label, v]) => `<button type="button" class="set-chip ${pct === v ? 'is-active' : ''}" data-scale="${v}">${label}</button>`).join('')}
+          <button type="button" class="set-chip" data-scale="100">Reset 1.0×</button>
+        </div>
+        <div class="set-preview" aria-hidden="true">
+          <span class="set-preview-author">Quantum AI</span>
+          <div class="set-preview-bubble" id="scalePreview" style="font-size:calc(13px * ${p.chatScale})">
+            <p><b>Build faster.</b> This preview scales with your setting.</p>
+            <pre><code>npm run build</code></pre>
+          </div>
+        </div>
+      `)}
+      ${card('Chat layout', `
+        ${toggleRow('Wrap long code lines', 'Keep code blocks inside the bubble instead of horizontal scrolling', 'appearance.wrapCode', p.wrapCode)}
+        ${toggleRow('Compact chat', 'Tighter bubbles and spacing for more messages per screen', 'appearance.compactChat', p.compactChat)}
+        ${toggleRow('Reduce motion', 'Disable slide/fade animations across the app', 'appearance.reduceMotion', p.reduceMotion)}
+        ${toggleRow('Top-bar icon shortcuts', 'Show new-chat, settings and refresh icons in the header', 'appearance.showTopIcons', p.showTopIcons !== false)}
+      `)}
+      ${card('App switcher & chats', `
+        ${unavailable('Group chats by workspace', 'Group the drawer chat list under project folders', 'Not in this build')}
+        ${unavailable('Floating app switcher', 'Vertical or horizontal floating quick-switch pill', 'Not in this build')}
+        ${unavailable('Separate terminal app icon', 'A dedicated AntiTerm/Termux-style launcher icon', 'Requires second APK activity')}
+      `, 'These AntiGem options need launcher-level Android surfaces that this single-activity build does not expose.')}
+      ${note('Text scaling is applied immediately and saved on this device.')}
+    `;
+  }
+
+  function sectionServers() {
+    const mode = prefs.servers.mode;
+    const cfg = (() => { try { return window.PDLTerminal?.state?.() || {}; } catch { return {}; } })();
+    return `
+      <p class="set-lede">Configure where commands run. Quantum Lab ships a bundled Ubuntu runtime; the optional WebSocket bridge adds host-side tools to the web build.</p>
+      ${card('Where the server runs', `
+        <div class="set-seg" id="serverModeSeg">
+          <button type="button" data-server-mode="local" class="${mode === 'local' ? 'is-active' : ''}">This phone</button>
+          <button type="button" data-server-mode="server" class="${mode === 'server' ? 'is-active' : ''}">WebSocket server</button>
+        </div>
+        <p class="set-hint">${mode === 'local' ? 'The bundled PRoot Ubuntu runtime runs bash, Python 3, Node and apt without root.' : 'Commands are sent to your own terminal-server.mjs over a token-authenticated WebSocket.'}</p>
+      `)}
+      ${card('IDE Bridge address', `
+        ${field('WebSocket URL', `<input id="setBackendUrl" placeholder="wss://your-server.example.com/term" value="${esc(cfg.url || '')}" autocomplete="off" spellcheck="false" />`)}
+        ${field('Access token', `<input id="setBackendToken" type="password" placeholder="PDL_TERM_TOKEN value — stored in the encrypted vault" autocomplete="off" spellcheck="false" />`, 'Only the URL is stored in plain prefs; the token goes to the encrypted vault.')}
+        <div class="set-actions">
+          <button type="button" class="btn ghost sm" data-set-action="generate-token">Generate token</button>
+          <button type="button" class="btn ghost sm" data-set-action="test-backend">Test connection</button>
+          <button type="button" class="btn primary sm" data-set-action="save-backend">Save &amp; connect</button>
+        </div>
+        <p class="set-hint" id="backendProbe">Run <code>PDL_TERM_TOKEN="your-secret" node server/terminal-server.mjs</code> on a desktop or server.</p>
+      `)}
+      ${card('SSH access', `
+        ${field('SSH host', '<input value="" placeholder="Not available" disabled />')}
+        ${field('Port / User / Password', '<input value="" placeholder="Requires Termux sshd" disabled />')}
+        ${unavailable('Test SSH connection', 'Native SSH is not bundled in this APK', 'Unavailable')}
+      `, 'AntiGem uses a Termux sshd. Quantum Lab deliberately has no Termux or root dependency, so SSH runs through the WebSocket backend instead.')}
+      ${card('Security token', `
+        ${kv('Vault backend', String(window.PDLVault?.vaultBackendLabel?.() || 'WebCrypto'))}
+        ${kv('Terminal state', String(cfg.status || 'local'))}
+        ${note('Never share the terminal token: anyone who has it can run allowlisted commands on the backend.')}
+      `)}
+    `;
+  }
+
+  function sectionMcp() {
+    const servers = prefs.mcpServers || [];
+    return `
+      <p class="set-lede">Model Context Protocol servers expose extra tools to agents. Entries are saved locally; HTTP servers can be probed from this device.</p>
+      ${card('Presets', `
+        <div class="set-chips">
+          <button type="button" class="set-chip" data-mcp-preset="browser">Browser Automation</button>
+          <button type="button" class="set-chip" data-mcp-preset="terminal">Terminal Tools</button>
+          <button type="button" class="set-chip" data-mcp-preset="android">Android Bridge</button>
+          <button type="button" class="set-chip" data-mcp-preset="cascade">Cascade Catalog</button>
+        </div>
+        <p class="set-hint">Presets add a template entry below. They do not fake a connection: a server only becomes healthy when its endpoint responds.</p>
+      `)}
+      ${card(`Saved servers ${servers.length ? `(${servers.length})` : ''}`, servers.length ? servers.map((s) => `
+        <div class="set-list-item">
+          <span class="settings-row-main"><strong>${esc(s.name)}</strong><small>${esc(s.transport)} · ${esc(s.url || 'no endpoint')}</small></span>
+          <div class="set-item-actions">
+            <button type="button" class="btn ghost sm" data-mcp-test="${esc(s.id)}">Test</button>
+            <button type="button" class="btn ghost sm danger" data-mcp-remove="${esc(s.id)}">Remove</button>
+          </div>
+        </div>
+        <p class="set-hint" id="mcpProbe-${esc(s.id)}"></p>`).join('') : '<p class="set-hint">No MCP servers configured yet.</p>')}
+      ${card('Add custom server', `
+        <div class="set-grid-2">
+          ${field('Name', '<input id="mcpName" placeholder="My tools" autocomplete="off" />')}
+          ${field('Transport', '<select id="mcpTransport"><option value="http">HTTP / SSE</option><option value="ws">WebSocket</option><option value="stdio">stdio (server host)</option></select>')}
+        </div>
+        ${field('Endpoint URL', '<input id="mcpUrl" placeholder="https://example.com/mcp" autocomplete="off" spellcheck="false" />')}
+        <button type="button" class="btn primary sm" data-set-action="add-mcp">Add server</button>
+      `)}
+      ${note('Full MCP tool discovery requires a host-side bridge and is not enabled in this static build. Configured URLs are still probed for reachability.')}
+    `;
+  }
+
+  function sectionSlash() {
+    const custom = prefs.slashCommands || [];
+    return `
+      <p class="set-lede">Your own / commands and the prompt they expand to. Type the trigger in AI Chat and it is replaced before sending.</p>
+      ${card('Built-in commands', `
+        ${kv('/run <command>', 'Execute a shell command in the on-device Ubuntu terminal')}
+        ${kv('/new', 'Start a fresh chat from the drawer')}
+        ${kv('/clear', 'Clear the shared project thread')}
+      `)}
+      ${card(`Custom shortcuts ${custom.length ? `(${custom.length})` : ''}`, custom.length ? custom.map((c) => `
+        <div class="set-list-item">
+          <span class="settings-row-main"><strong>${esc(c.trigger)}</strong><small>${esc(c.expansion.length > 110 ? c.expansion.slice(0, 110) + '…' : c.expansion)}</small></span>
+          <button type="button" class="btn ghost sm danger" data-slash-remove="${esc(c.id)}">Delete</button>
+        </div>`).join('') : '<p class="set-hint">No custom commands yet.</p>'
+      )}
+      ${card('Add slash command', `
+        <div class="set-grid-2">
+          ${field('Trigger', '<input id="slashTrigger" placeholder="/audit" autocomplete="off" />')}
+          ${field('Expands to', '<textarea id="slashExpansion" rows="4" placeholder="Review this project for security issues and list fixes."></textarea>')}
+        </div>
+        <button type="button" class="btn primary sm" data-set-action="add-slash">Save command</button>
+      `)}
+      ${note('Custom commands are stored locally. Built-ins are handled by the chat engine.')}
+    `;
+  }
+
+  function sectionPlugins() {
+    let installed = [];
+    let all = [];
+    try {
+      all = window.PDLMarketplace?.getAllPlugins?.() || [];
+      const st = window.PDLMarketplace?.loadState?.() || {};
+      installed = all.filter((p) => st.plugins?.[p.id]?.installed);
+    } catch { /* ignore */ }
+    return `
+      <p class="set-lede">Install and manage local plugins. Plugins run real project transforms and never leave the device.</p>
+      ${card(`Installed ${installed.length ? `(${installed.length})` : ''}`, installed.length ? installed.map((p) => {
+        const st = window.PDLMarketplace?.loadState?.() || {};
+        const enabled = !!st.plugins?.[p.id]?.enabled;
+        return `<div class="set-list-item">
+          <span class="settings-row-main"><strong>${esc(p.name)} <span class="set-mini">v${esc(p.version || '1.0.0')}</span></strong><small>${esc(p.description || p.author || '')}</small></span>
+          <span class="switch"><input type="checkbox" data-plugin-toggle="${esc(p.id)}" ${enabled ? 'checked' : ''} /><span class="switch-knob"></span></span>
+        </div>`;
+      }).join('') : '<p class="set-hint">No plugins installed yet.</p>')}
+      ${card('Marketplace', `
+        <p class="set-hint">Browse the full catalog, install plugins and AI skills, and publish your own.</p>
+        <button type="button" class="btn primary sm" data-set-action="open-marketplace">Open Marketplace</button>
+      `)}
+      ${note('AntiGem plugin ZIP import is not enabled here; this build uses the curated local marketplace instead.')}
+    `;
+  }
+
+  function sectionSkills() {
+    let all = [];
+    let installed = [];
+    try {
+      all = window.PDLMarketplace?.getAllSkills?.() || [];
+      const st = window.PDLMarketplace?.loadState?.() || {};
+      installed = all.filter((s) => st.skills?.[s.id]?.installed);
+    } catch { /* ignore */ }
+    return `
+      <p class="set-lede">Agent capabilities available to the Architect, Developer, Debugger and Tester.</p>
+      ${card(`Installed skills (${installed.length})`, installed.length ? installed.map((s) => `
+        <div class="set-list-item">
+          <span class="settings-row-main"><strong>/${esc(s.id.replace(/^skill-/, ''))} <span class="set-mini">${esc(s.name || '')}</span></strong><small>${esc((s.prompt || s.description || '').slice(0, 130))}${(s.prompt || '').length > 130 ? '…' : ''}</small></span>
+        </div>`).join('') : '<p class="set-hint">No skills installed yet.</p>'
+      )}
+      ${card('Discover more', `
+        <p class="set-hint">The marketplace includes frontend, security, testing and documentation skills.</p>
+        <button type="button" class="btn primary sm" data-set-action="open-marketplace-skills">Browse skills</button>
+      `)}
+      ${note('Skills are injected into the matching agent prompt when installed.')}
+    `;
+  }
+
+  function sectionTerminal() {
+    const t = prefs.terminal;
+    const st = (() => { try { return window.PDLTerminal?.state?.() || {}; } catch { return {}; } })();
+    const linux = st.linux || {};
+    return `
+      <p class="set-lede">Terminal styling, buffer size and the bundled Ubuntu runtime. SSH mode is replaced by the WebSocket backend.</p>
+      ${card('Embedded Linux rootfs', `
+        <div class="set-status-line">
+          <span class="status ${linux.running ? 'ok' : linux.installed ? '' : 'busy'}"><span class="dot"></span><span>${linux.running ? 'running' : linux.installed ? 'installed' : 'not installed'}</span></span>
+          <span class="set-hint">${linux.installed ? 'Ubuntu 24.04 userland is ready on this device.' : 'A real Ubuntu 24.04 userland is bundled in the APK (>30 MB).'}</span>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="btn ghost sm" data-set-action="refresh-linux">Refresh</button>
+          <button type="button" class="btn primary sm" data-set-action="install-linux">Install / repair</button>
+          <button type="button" class="btn ghost sm" data-set-action="start-linux">Start</button>
+          <button type="button" class="btn ghost sm" data-set-action="stop-linux">Stop</button>
+        </div>
+        <p class="set-hint" id="linuxProbe">${linux.available ? 'Native bridge available.' : 'Install the Android APK to use the bundled runtime; the web build uses the local project shell.'}</p>
+      `)}
+      ${card('Terminal customization', `
+        <div class="set-range-head"><span>Font size</span><strong id="termFontPct">${esc(String(t.fontSize))} px</strong></div>
+        <input type="range" min="9" max="20" step="0.5" value="${Number(t.fontSize)}" id="termFontRange" />
+        <div class="set-grid-2">
+          ${field('Cursor style', `<select data-pref="terminal.cursor"><option value="bar" ${t.cursor === 'bar' ? 'selected' : ''}>Bar</option><option value="block" ${t.cursor === 'block' ? 'selected' : ''}>Block</option><option value="underline" ${t.cursor === 'underline' ? 'selected' : ''}>Underline</option></select>`)}
+          ${field('Buffer size', `<select data-pref="terminal.scrollback"><option value="1000" ${Number(t.scrollback) === 1000 ? 'selected' : ''}>1,000 lines</option><option value="4000" ${Number(t.scrollback) === 4000 ? 'selected' : ''}>4,000 lines</option><option value="10000" ${Number(t.scrollback) === 10000 ? 'selected' : ''}>10,000 lines</option></select>`)}
+        </div>
+        <div class="set-grid-2">
+          ${field('Palette', `<select data-pref="terminal.palette"><option value="quantum" ${t.palette === 'quantum' ? 'selected' : ''}>Quantum</option><option value="amber" ${t.palette === 'amber' ? 'selected' : ''}>Amber</option><option value="mono" ${t.palette === 'mono' ? 'selected' : ''}>Monochrome</option></select>`)}
+          ${field('Cursor blink', `<span class="switch switch-inline"><input type="checkbox" data-pref="terminal.blink" ${t.blink ? 'checked' : ''} /><span class="switch-knob"></span></span>`)}
+        </div>
+      `)}
+      ${card('SSH mode', `
+        ${unavailable('Use Terminal via SSH', 'Route sessions to a Termux sshd', 'Unavailable')}
+        ${unavailable('Test SSH connection', 'No native SSH stack in this APK', 'Unavailable')}
+      `, 'Use Servers & Connectivity → WebSocket server instead. It is token-authenticated and needs no Termux.')}
+      ${note('Changes apply to the live xterm instance immediately.')}
+    `;
+  }
+
+  function sectionBackups() {
+    let projects = [];
+    try { projects = window.PDLVault?.loadProjects?.() || []; } catch { /* ignore */ }
+    return `
+      <p class="set-lede">Export a portable snapshot of settings, projects and chats, or download a single project as ZIP.</p>
+      ${card('Backup chats & settings', `
+        <p class="set-hint">Includes preferences, provider routing, projects metadata, chat sessions and marketplace state. API keys and terminal tokens are excluded.</p>
+        <button type="button" class="btn primary sm" data-set-action="export-backup">Download backup JSON</button>
+      `)}
+      ${card('Restore', `
+        <p class="set-hint">Import a Quantum Lab backup JSON. Current local settings are replaced after confirmation.</p>
+        <input type="file" id="backupFile" accept="application/json,.json" hidden />
+        <button type="button" class="btn ghost sm" data-set-action="import-backup">Choose backup file</button>
+      `)}
+      ${card('Project ZIP', `
+        ${field('Project', `<select id="backupProject">${projects.length ? projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : '<option value="">No projects</option>'}</select>`)}
+        <button type="button" class="btn ghost sm" data-set-action="export-project">Download project ZIP</button>
+      `)}
+      ${note('Secrets stay in the encrypted vault and are never written into a backup file.')}
+    `;
+  }
+
+  function sectionDataProtection() {
+    return `
+      <p class="set-lede">Protect local Linux data, projects and chats from accidental wipe, and reclaim space safely.</p>
+      ${card('Space Manager', `
+        <div class="kv"><span>Local storage used</span><span id="dpUsage">measuring…</span></div>
+        <div class="kv"><span>Quota</span><span id="dpQuota">measuring…</span></div>
+        <div class="set-meter"><span id="dpMeter"></span></div>
+        <p class="set-hint">Temporary caches, service-worker shells and session data are safe to clear. Projects, chats and keys are untouched.</p>
+        <button type="button" class="btn ghost sm" data-set-action="clear-cache">Clear temporary cache</button>
+      `)}
+      ${card('Uninstall protection', `
+        ${unavailable('Activate uninstall protection', 'Android Device Administrator shield for sideloaded APKs', 'Requires device admin')}
+        ${unavailable('Open system device-admin list', 'Opens Android system settings', 'Requires native intent')}
+      `, 'AntiGem registers a Device Admin receiver. This build targets sideload-only Android 10+ and does not request admin rights.')}
+      ${card('App Info clear-data shield', `
+        ${unavailable('Replace Clear Data with Space Manager', 'Intercept Android App Info → Clear Data', 'Requires native activity')}
+      `, 'Android does not let a normal app intercept its own Clear Data action without a privileged companion.')}
+      ${card('Danger zone', `
+        <p class="set-hint">Factory reset permanently removes projects, file history, chats, keys, settings and offline caches. Type the phrase to confirm.</p>
+        <input id="resetPhrase" placeholder="iknowwhatiamdoing" autocomplete="off" spellcheck="false" />
+        <button type="button" class="btn ghost sm danger" id="resetBtn" disabled data-set-action="factory-reset">Delete everything</button>
+      `)}
+    `;
+  }
+
+  const POLICY_LABELS = { balanced: 'Smart safety', ask: 'Ask first', standard: 'Full machine', turbo: 'Auto-run', custom: 'Custom' };
+
+  function sectionCommands() {
+    const p = prefs.permissions;
+    const rules = p.rules || [];
+    return `
+      <p class="set-lede">Auto-run policy, sandbox mode and tool approvals. Rules are enforced when the AI offers a runnable command.</p>
+      ${card('Security presets', `
+        <div class="set-chips">
+          ${[['balanced', 'Default', 'Terminal asks on risky commands'], ['ask', 'Ask first', 'Confirm every command'], ['standard', 'Full machine', 'Direct commands, full file access'], ['turbo', 'Turbo', 'Full auto-run'], ['custom', 'Custom', 'Granular controls']].map(([id, name, sub]) => `<button type="button" class="set-chip ${p.policy === id ? 'is-active' : ''}" data-policy="${id}" title="${esc(sub)}">${esc(name)}</button>`).join('')}
+        </div>
+        <p class="set-hint">${p.policy === 'turbo' ? 'Turbo executes every accepted command immediately.' : p.policy === 'ask' ? 'Every command asks for approval first.' : p.policy === 'custom' ? 'Custom uses the rules below.' : 'Smart safety runs explicit Run clicks and blocks denied commands.'}</p>
+      `)}
+      ${card('Enforcement', `
+        ${toggleRow('Auto-run accepted commands', 'Skip the confirmation prompt when a Run button is tapped', 'permissions.autoRun', p.autoRun)}
+        ${toggleRow('Review file edits', 'AI file proposals wait for your approval before writing', 'permissions.reviewEdits', p.reviewEdits)}
+        ${toggleRow('Terminal sandbox isolation', 'Run commands without host network access (PRoot does not provide a true sandbox)', 'permissions.sandbox', p.sandbox)}
+        ${field('Files outside workspace', `<select data-pref="permissions.externalFiles"><option value="ask" ${p.externalFiles === 'ask' ? 'selected' : ''}>Ask</option><option value="allow" ${p.externalFiles === 'allow' ? 'selected' : ''}>Allow</option><option value="deny" ${p.externalFiles === 'deny' ? 'selected' : ''}>Deny</option></select>`)}
+        ${field('Default approval scope', `<select data-pref="permissions.approvalScope"><option value="once" ${p.approvalScope === 'once' ? 'selected' : ''}>Run once</option><option value="chat" ${p.approvalScope === 'chat' ? 'selected' : ''}>This chat</option><option value="workspace" ${p.approvalScope === 'workspace' ? 'selected' : ''}>Workspace</option></select>`)}
+      `)}
+      ${card(`Permission rules (${rules.length})`, rules.length ? rules.map((r) => `
+        <div class="set-list-item">
+          <span class="settings-row-main"><strong>${esc(r.decision.toUpperCase())} · ${esc(r.type)}</strong><small><code>${esc(r.pattern)}</code></small></span>
+          <button type="button" class="btn ghost sm danger" data-rule-remove="${esc(r.id)}">Delete</button>
+        </div>`).join('') : '<p class="set-hint">No explicit rules. Presets still apply.</p>'
+      )}
+      ${card('Add rule', `
+        <div class="set-grid-2">
+          ${field('Operation', `<select id="ruleType"><option value="command">Command</option><option value="mcp">MCP tool</option><option value="read_file">Read file</option><option value="write_file">Write file</option></select>`)}
+          ${field('Decision', `<select id="ruleDecision"><option value="allow">Allow</option><option value="deny">Deny</option><option value="ask">Ask</option></select>`)}
+        </div>
+        ${field('Target pattern', '<input id="rulePattern" placeholder="npm* or *" autocomplete="off" spellcheck="false" />')}
+        <div class="set-chips">${['*', 'npm*', 'git*', 'python3*', 'curl*'].map((t) => `<button type="button" class="set-chip" data-rule-template="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <button type="button" class="btn primary sm" data-set-action="add-rule">Save rule</button>
+      `)}
+      ${note('Deny rules win. Ask rules force a confirmation even in turbo mode.')}
+    `;
+  }
+
+  function sectionDiagnostics() {
+    return `
+      <p class="set-lede">Live app metrics, network calls and an optional floating HUD.</p>
+      ${card('Floating diagnostics HUD', `
+        ${toggleRow('Show floating HUD', 'On-screen pill with FPS, online state and request count', 'diagnostics.hud', prefs.diagnostics.hud)}
+        <p class="set-hint">Tap the pill to open this page. The HUD is draggable-free and sits above the tab bar.</p>
+      `)}
+      ${card('Network Inspector', `
+        <div class="set-status-line"><span id="netCount" class="set-badge">0 calls</span><button type="button" class="btn ghost sm" data-set-action="clear-net">Clear logs</button></div>
+        <div class="set-chips" id="netFilters">
+          <button type="button" class="set-chip is-active" data-net-filter="all">All</button>
+          <button type="button" class="set-chip" data-net-filter="errors">Errors</button>
+          <button type="button" class="set-chip" data-net-filter="ai">AI APIs</button>
+        </div>
+        <div class="set-netlog" id="netLog"></div>
+      `)}
+      ${card('Runtime', `
+        <div class="kv"><span>Connection</span><span id="diagOnline">${navigator.onLine ? 'online' : 'offline'}</span></div>
+        <div class="kv"><span>Service worker</span><span>${'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'active' : 'registered') : 'not supported'}</span></div>
+        <div class="kv"><span>Agent engines</span><span>${Object.values(prefs.agents.enabled).filter(Boolean).length} / 4 enabled</span></div>
+        <div class="kv"><span>Provider usage</span><span>${(() => { try { return `${window.PDLProviders.getUsage().requests || 0} requests`; } catch { return 'unknown'; } })()}</span></div>
+        <div class="kv"><span>JS heap</span><span>${(() => { try { return performance.memory ? formatBytes(performance.memory.usedJSHeapSize) : 'not exposed'; } catch { return 'not exposed'; } })()}</span></div>
+      `)}
+      ${note('Network entries are held in memory only and capped at 200. Nothing is uploaded.')}
+    `;
+  }
+
+  function sectionAgents() {
+    let routing = {};
+    try { routing = window.PDLProviders?.loadAgentRouting?.() || {}; } catch { /* ignore */ }
+    const agents = (() => { try { return window.PDLAgents?.AGENTS || []; } catch { return []; } })();
+    const enabled = prefs.agents.enabled;
+    return `
+      <p class="set-lede">Choose which agent engines join a turn and what every chat is told about this app.</p>
+      ${card('Agent engines', agents.map((a) => {
+        const assign = routing[a.id] || {};
+        const ps = providerStatus(assign.provider);
+        return toggleRow(a.name, `${ps.connected ? 'ready' : 'needs a key'} · ${ps.model || assign.model || 'no model'}`, `agents.enabled.${a.id}`, enabled[a.id] !== false, { badgeText: a.short || a.id });
+      }).join('') || '<p class="set-hint">Agent roster not available.</p>')}
+      ${card('Global context', `
+        ${field('Instructions for every chat', `<textarea data-pref="agents.globalContext" rows="5" placeholder="e.g. Prefer TypeScript, keep answers short, target Android 10+.">${esc(prefs.agents.globalContext)}</textarea>`)}
+        ${toggleRow('Vibrate when a chat finishes', 'One light buzz when generation stops', 'agents.vibrate', prefs.agents.vibrate)}
+      `)}
+      ${card('Routing', `
+        ${agents.map((a) => `<div class="set-list-item"><span class="settings-row-main"><strong>${esc(a.name)}</strong><small>${esc((routing[a.id]?.provider || 'unassigned') + ' · ' + (routing[a.id]?.model || ''))}</small></span><button type="button" class="btn ghost sm" data-set-action="open-agent-team">Open team</button></div>`).join('') || '<p class="set-hint">No agents.</p>'}
+      `)}
+      ${note('Disabled agents are skipped for All agents and Autonomous turns; explicit @tags still route.')}
+    `;
+  }
+
+  function engineSection({ title, lede, providerId, cliProviderId, harness = false, memory = false }) {
+    const ps = providerStatus(providerId);
+    const cli = cliProviderId ? providerStatus(cliProviderId) : null;
+    return `
+      <p class="set-lede">${esc(lede)}</p>
+      ${card('Account & models', `
+        <div class="set-status-line">
+          <span class="status ${ps.connected ? 'ok' : 'busy'}"><span class="dot"></span><span>${esc(ps.label)}</span></span>
+          <span class="set-hint">${esc(ps.model || 'no model selected')}</span>
+        </div>
+        <div class="set-actions">
+          <button type="button" class="btn primary sm" data-set-provider="${esc(providerId)}">Configure ${esc(title)}</button>
+          ${harness ? '<button type="button" class="btn ghost sm" data-set-action="open-harnesses">Browser sign-in</button>' : ''}
+        </div>
+      `)}
+      ${card('CLI', `
+        ${kv('CLI binary', 'Not bundled')}
+        ${kv('Execution', 'BYOK HTTP API' + (cli ? ` · CLI route ${cli.connected ? 'connected' : 'not connected'}` : ''))}
+        ${unavailable(`Install ${title} CLI`, 'AntiGem downloads agent binaries into the Linux rootfs', 'Unavailable')}
+      `, 'Quantum Lab talks to real provider APIs directly, so no CLI download or login shim is required.')}
+      ${memory ? card('Memory', `
+        ${field('Instructions (CLAUDE.md style)', `<textarea data-pref="claudeMemory" rows="5" placeholder="Project conventions, commands and preferences the assistant should remember.">${esc(prefs.claudeMemory)}</textarea>`)}
+        <p class="set-hint">Included in the system prompt for every chat.</p>
+      `) : ''}
+      ${card('Permissions', `
+        <p class="set-hint">Approval policy is shared across all engines.</p>
+        <button type="button" class="btn ghost sm" data-set-section="commands">Open Commands & Permissions</button>
+      `)}
+    `;
+  }
+
+  function sectionJarvis() {
+    const j = prefs.jarvis;
+    const SR = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    const TTS = 'speechSynthesis' in window;
+    return `
+      <p class="set-lede">Hands-free voice control of Quantum Lab. Tap the orb to talk; the transcript goes to AI Chat.</p>
+      ${card('Master switch', `
+        ${toggleRow('Enable Jarvis', 'Show the floating voice orb on every screen', 'jarvis.enabled', j.enabled)}
+        <div class="set-status-line">
+          <span class="status ${SR ? 'ok' : 'bad'}"><span class="dot"></span><span>${SR ? 'speech recognition ready' : 'speech recognition unavailable'}</span></span>
+          <span class="set-hint">${TTS ? 'voice output ready' : 'voice output unavailable'}</span>
+        </div>
+      `)}
+      ${card('Agent & personality', `
+        ${field('Route commands to', `<select data-pref="jarvis.agent"><option value="chat" ${j.agent === 'chat' ? 'selected' : ''}>AI Chat</option><option value="agents" ${j.agent === 'agents' ? 'selected' : ''}>Agent team</option></select>`)}
+        <div class="set-grid-2">
+          ${field('Your name', textInput('jarvis.userName', j.userName, 'e.g. Abid'))}
+          ${field('Wake phrase', textInput('jarvis.wakePhrase', j.wakePhrase, 'Hey Jarvis'))}
+        </div>
+        ${field('Persona instructions', `<textarea data-pref="jarvis.persona" rows="4" placeholder="Speak like a concise engineering copilot.">${esc(j.persona)}</textarea>`)}
+      `)}
+      ${card('Listening & sending', `
+        ${toggleRow('Auto-send after speech', 'Send the transcript as soon as you stop talking', 'jarvis.autoSend', j.autoSend)}
+        ${toggleRow('Continuous listening', 'Restart the microphone after each answer (battery heavy)', 'jarvis.continuous', j.continuous)}
+        <div class="set-grid-2">
+          ${field('Send phrase', textInput('jarvis.sendPhrase', j.sendPhrase, 'send it'))}
+          ${field('Cancel phrase', textInput('jarvis.cancelPhrase', j.cancelPhrase, 'never mind'))}
+        </div>
+        <button type="button" class="btn primary sm" data-set-action="jarvis-listen">${icon('play')} Start listening</button>
+      `)}
+      ${card('Voice output', `
+        ${toggleRow('Speak replies', 'Read assistant answers with on-device text-to-speech', 'jarvis.voice', j.voice)}
+        ${toggleRow('Quiet mode', 'Silence voice output but keep listening', 'jarvis.quiet', j.quiet)}
+        <div class="set-grid-2">
+          ${field('Speech rate', `<input type="range" min="0.6" max="1.6" step="0.05" value="${Number(j.rate)}" data-pref="jarvis.rate" data-kind="number" />`)}
+          ${field('Pitch', `<input type="range" min="0.6" max="1.6" step="0.05" value="${Number(j.pitch)}" data-pref="jarvis.pitch" data-kind="number" />`)}
+        </div>
+        <button type="button" class="btn ghost sm" data-set-action="jarvis-test">Test voice</button>
+      `)}
+      ${card('Tasks, approvals & screen', `
+        ${toggleRow('Announce task completion', 'Speak a short notice when an answer finishes', 'jarvis.announceTasks', j.announceTasks)}
+        ${toggleRow('Voice approvals', 'Accept spoken yes/no for command approvals', 'jarvis.approvals', j.approvals)}
+        ${toggleRow('Keep screen on while listening', 'Request a screen wake lock during voice sessions', 'jarvis.keepAwake', j.keepAwake)}
+        ${field('Orb style', `<select data-pref="jarvis.orb"><option value="aurora" ${j.orb === 'aurora' ? 'selected' : ''}>Aurora</option><option value="pulse" ${j.orb === 'pulse' ? 'selected' : ''}>Pulse</option><option value="mono" ${j.orb === 'mono' ? 'selected' : ''}>Mono</option></select>`)}
+      `)}
+      ${card('Jarvis chat', `
+        ${toggleRow('Conversation memory', 'Keep the current chat session between voice commands', 'jarvis.memory', j.memory)}
+        ${toggleRow('Screen context', 'Mention the active view in the prompt', 'jarvis.screenContext', j.screenContext)}
+      `)}
+      ${note(SR ? 'Uses the Web Speech API of your browser/WebView. Audio is processed by the platform speech service.' : 'Speech recognition needs Chrome or a WebView with the Web Speech API. Voice output still works where speechSynthesis exists.')}
+    `;
+  }
+
+  function sectionRuntime(kind) {
+    const st = (() => { try { return window.PDLTerminal?.state?.() || {}; } catch { return {}; } })();
+    const linux = st.linux || {};
+    const map = {
+      termux: {
+        title: 'Termux Support',
+        lede: 'AntiGem builds on Termux. Quantum Lab bundles its own Ubuntu 24.04 runtime and needs no Termux app, root or `pkg` bootstrap.',
+        body: `${card('Bundled runtime', `
+          <div class="kv"><span>Ubuntu 24.04</span><span>${linux.installed ? 'installed' : 'in APK'}</span></div>
+          <div class="kv"><span>Running</span><span>${linux.running ? 'yes' : 'no'}</span></div>
+          <div class="set-actions">
+            <button type="button" class="btn ghost sm" data-set-action="open-terminal">Open terminal</button>
+            <button type="button" class="btn primary sm" data-set-action="install-linux">Install / repair</button>
+          </div>
+        `)}${card('Termux:API', unavailable('termux-api bridge', 'Battery, camera, SMS and sensor commands', 'Not bundled'))}`
+      },
+      'termux-api': {
+        title: 'Termux:API',
+        lede: 'Termux:API exposes Android sensors and hardware to shell scripts. This build has no Termux companion app.',
+        body: `${card('Status', `
+          ${kv('termux-api package', 'not installed')}
+          ${kv('Companion app', 'not installed')}
+          ${unavailable('Install termux-api', 'Needs a Termux package manager and companion app', 'Unavailable')}
+        `)}${note('Clipboard, share-sheet and file export are handled by the Quantum Lab UI instead.')}`
+      },
+      x11: {
+        title: 'X11 Desktop',
+        lede: 'Run graphical Linux desktop apps with Termux:X11. This APK bundles a headless PRoot userland, not an X server.',
+        body: `${card('Desktop environment', `
+          ${unavailable('Install Termux:X11', 'Requires a companion X server APK', 'Unavailable')}
+          ${unavailable('Install XFCE / LXQt', 'No X server in the bundled runtime', 'Unavailable')}
+        `)}${card('Alternative', `
+          <p class="set-hint">Use the terminal for CLI tools, or open project previews in Preview Studio.</p>
+          <button type="button" class="btn ghost sm" data-set-action="open-terminal">Open terminal</button>
+        `)}`
+      },
+      rea: {
+        title: 'REA · Reverse Engineering',
+        lede: 'REA is an MCP server for APK, Flutter, React Native and native code analysis, installed inside a proot-distro container.',
+        body: `${card('Status', `
+          ${kv('Container', 'not installed')}
+          ${kv('REA tools', 'not installed')}
+        `)}${card('Manual setup', `
+          <p class="set-hint">The terminal ships apt and Python. You can install analysis tools yourself; nothing is downloaded automatically.</p>
+          <button type="button" class="btn ghost sm" data-set-action="open-terminal">Open terminal</button>
+        `)}`
+      },
+      'android-dev': {
+        title: 'Android Development',
+        lede: 'Build Kotlin, Flutter and React Native apps on-device. Gradle and the Android SDK are not bundled in the APK.',
+        body: `${card('Toolchain', `
+          ${kv('Node.js', 'bundled in Ubuntu runtime')}
+          ${kv('Gradle', 'not installed')}
+          ${kv('Android SDK', 'not installed')}
+        `)}${card('Build in the cloud', `
+          <p class="set-hint">This repository already builds its own APK with GitHub Actions. Use the APK Builder studio for real Gradle builds.</p>
+          <button type="button" class="btn primary sm" data-set-action="open-apk-studio">Open APK Builder</button>
+        `)}`
+      }
+    };
+    const info = map[kind] || map.termux;
+    return `<p class="set-lede">${esc(info.lede)}</p>${info.body}`;
+  }
+
+  function sectionGitHub() {
+    let user = null;
+    try { user = window.PDLGitHub?.getCachedUser?.(); } catch { /* ignore */ }
+    return `
+      <p class="set-lede">Sign in with a personal access token, clone repositories and push with the Git Data API.</p>
+      ${card('Account', `
+        <div class="set-status-line">
+          <span class="status ${user ? 'ok' : 'busy'}"><span class="dot"></span><span>${user ? `@${esc(user.login)}` : 'not signed in'}</span></span>
+          <span class="set-hint">${user ? 'token stored in the encrypted vault' : 'a fine-grained token with repo scope works'}</span>
+        </div>
+        <button type="button" class="btn primary sm" data-set-action="open-github">Open GitHub studio</button>
+      `)}
+      ${card('Repositories', `
+        <p class="set-hint">Search, clone and open repositories from the studio. Clone URLs and browser links are generated from real API responses.</p>
+        ${unavailable('Install gh CLI', 'GitHub CLI inside the phone runtime', 'Not bundled')}
+      `)}
+      ${note('The GitHub token never leaves the encrypted on-device vault.')}
+    `;
+  }
+
+  function sectionAdb() {
+    return `
+      <p class="set-lede">Connect the terminal's adb to this phone over Android 11+ Wireless debugging.</p>
+      ${card('Status', `
+        ${kv('adb binary', 'not installed')}
+        ${kv('Wireless debugging', 'not connected')}
+        ${unavailable('Install android-tools', 'Needs a package manager and host adb', 'Unavailable')}
+        ${unavailable('Pair device with code', 'Requires native wireless-debugging APIs', 'Unavailable')}
+      `)}
+      ${note('AntiGem bundles android-tools in its Linux image. Quantum Lab is sideload-only with targetSdk 28 and does not include adb.')}
+    `;
+  }
+
+  function sectionAndroidAutomation() {
+    return `
+      <p class="set-lede">Let AI agents see and control this phone through an accessibility service.</p>
+      ${card('Status', `
+        ${kv('Accessibility service', 'not registered')}
+        ${kv('Screenshots', 'unavailable')}
+        ${unavailable('Enable Android Automation', 'Accessibility + screenshot service', 'Not in this build')}
+      `)}
+      ${note('This app does not request accessibility or screen-capture permissions. Agent tools are limited to the project files and terminal you explicitly open.')}
+    `;
+  }
+
+  function sectionChangelog() {
+    const entries = [
+      ['1.4.0', 'NEW', 'Settings & Preferences', 'AntiGem-style settings hub with themes, appearance scaling, terminal, backups, permissions, diagnostics, Jarvis voice controls, runtime and about pages.'],
+      ['1.3.2', 'IMPROVED', 'Quantum Lab rename', 'Repository, PWA, APK pipeline and all live URLs renamed to quantum-lab.'],
+      ['1.3.0', 'NEW', 'Glass pyramid icon', 'New adaptive launcher icon and matching PWA icons at 192/512/maskable.'],
+      ['1.2.0', 'NEW', 'AI logins & dev environment', 'AntiGem-style browser OAuth harnesses, complete environment installer and GitHub repo hub.'],
+      ['1.1.0', 'NEW', 'Bundled Ubuntu runtime', 'PRoot Ubuntu 24.04 with bash, Python 3, Node 18, npm and apt — no root, no Termux.'],
+      ['1.0.0', 'NEW', 'First release', 'Offline-first AI chat, projects, editor, terminal, GitHub, APK builder and PWA shell.']
+    ];
+    return `
+      <p class="set-lede">Every Quantum Lab version and what changed.</p>
+      <div class="set-timeline">
+        ${entries.map(([v, tag, title, body]) => `<div class="set-timeline-item">
+          <div class="set-timeline-dot"></div>
+          <div class="set-timeline-card">
+            <div class="set-timeline-head"><strong>v${esc(v)}</strong><span class="set-tag ${tag.toLowerCase()}">${esc(tag)}</span></div>
+            <h3>${esc(title)}</h3><p>${esc(body)}</p>
+          </div>
+        </div>`).join('')}
+      </div>
+    `;
+  }
+
+  function sectionAbout() {
+    const native = (() => { try { return window.PDLVault?.isNative?.() || false; } catch { return false; } })();
+    return `
+      <p class="set-lede">App version, package details and updates.</p>
+      ${card('Quantum Lab', `
+        <div class="set-about-hero">
+          <img src="./icons/icon-192.png" alt="" />
+          <div><h2>Quantum Lab</h2><p>v${esc(APP_VERSION)} · local-first AI development environment</p></div>
+        </div>
+        ${kv('Build', IS_SHELL ? 'Android APK shell' : 'PWA / web')}
+        ${kv('Package', 'com.pocketdevlab.app')}
+        ${kv('Target SDK', '28 (sideload-only, Android 10+)')}
+        ${kv('Runtime', native ? 'native bridge active' : 'browser')}
+      `)}
+      ${card('Updates', `
+        <button type="button" class="btn primary sm" data-set-action="check-updates">Check for updates</button>
+        <p class="set-hint" id="updateProbe">Reads the latest GitHub release without sending your data anywhere.</p>
+      `)}
+      ${card('System information', `
+        ${kv('Architecture', navigator.userAgent.includes('arm64') || navigator.userAgent.includes('aarch64') ? 'arm64' : navigator.platform || 'web')}
+        ${kv('Platform', navigator.platform || 'unknown')}
+        ${kv('Online', navigator.onLine ? 'yes' : 'no')}
+        ${kv('Storage backend', String(window.PDLVault?.vaultBackendLabel?.() || 'WebCrypto'))}
+      `)}
+      ${card('Links', `
+        <div class="set-actions">
+          <button type="button" class="btn ghost sm" data-set-action="open-repo">Source &amp; roadmap</button>
+          <button type="button" class="btn ghost sm" data-set-action="open-apk">Download APK</button>
+        </div>
+        <p class="set-hint">Repository: abidsheraniabro-design/quantum-lab</p>
+      `)}
+      ${note('Quantum Lab is free and open source. AI providers are bring-your-own-key with free tiers.')}
+    `;
+  }
+
+  const IS_SHELL = /PocketDevLab\//.test(navigator.userAgent);
+
+  const SECTIONS = [
+    { id: 'themes', title: 'Themes', subtitle: 'Light and dark mode, and the theme gallery', icon: 'settings', group: 'Experience', render: sectionThemes, badge: () => `${prefs.theme.mode} · ${paletteName(prefs.theme.palette)}` },
+    { id: 'appearance', title: 'Appearance', subtitle: 'Chat text size, layout and motion', icon: 'layers', group: 'Experience', render: sectionAppearance, badge: () => `${Math.round(prefs.appearance.chatScale * 100)}%` },
+
+    { id: 'servers', title: 'Servers & Connectivity', subtitle: 'Bundled runtime and WebSocket bridge', icon: 'cloud', group: 'Connectivity', render: sectionServers, badge: () => prefs.servers.mode === 'server' ? 'WebSocket' : 'This phone' },
+    { id: 'mcp', title: 'MCP Servers', subtitle: 'Model Context Protocol tools & integrations', icon: 'database', group: 'Connectivity', render: sectionMcp, badge: () => `${prefs.mcpServers.length} servers` },
+    { id: 'github', title: 'GitHub', subtitle: 'Sign in, repositories and git credentials', icon: 'github', group: 'Connectivity', render: sectionGitHub, badge: () => { try { return window.PDLGitHub?.getCachedUser?.()?.login || 'Signed out'; } catch { return 'Signed out'; } } },
+    { id: 'adb', title: 'ADB Connect', subtitle: 'Wireless debugging over adb', icon: 'terminal', group: 'Connectivity', render: sectionAdb, badge: () => 'Unavailable' },
+    { id: 'android-automation', title: 'Android Automation', subtitle: 'Accessibility control for agents', icon: 'tools', group: 'Connectivity', render: sectionAndroidAutomation, badge: () => 'Unavailable' },
+
+    { id: 'agents', title: 'Agents', subtitle: 'Run one agent engine or several', icon: 'agents', group: 'Agents & models', render: sectionAgents, badge: () => `${Object.values(prefs.agents.enabled).filter(Boolean).length}/4` },
+    { id: 'antigravity', title: 'Antigravity', subtitle: 'CLI, MCP, skills and permissions', icon: 'rocket', group: 'Agents & models', render: () => engineSection({ title: 'Antigravity', lede: 'Google DeepMind agent backend. Quantum Lab exposes the Antigravity provider route and real API calls.', providerId: 'antigravity', cliProviderId: 'gemini-cli', harness: true }), badge: () => providerStatus('antigravity').connected ? 'Connected' : 'Not connected' },
+    { id: 'agy-cli', title: 'Antigravity CLI', subtitle: 'agy version and install', icon: 'code', group: 'Agents & models', render: () => engineSection({ title: 'Antigravity CLI', lede: 'Run the agy CLI on this device or a server. The CLI binary is not shipped in this APK.', providerId: 'gemini-cli', harness: true }), badge: () => 'No binary' },
+    { id: 'claude', title: 'Claude Code', subtitle: 'Account, models, permissions & memory', icon: 'key', group: 'Agents & models', render: () => engineSection({ title: 'Claude Code', lede: 'Configure the Anthropic-compatible Claude route. The provider sheet stores your own key in the vault.', providerId: 'claude-cli', harness: true, memory: true }), badge: () => providerStatus('claude-cli').connected ? 'Connected' : 'Not connected' },
+    { id: 'claude-page', title: 'Claude · Permissions', subtitle: 'Rules, plugins and stored instructions', icon: 'shield', group: 'Agents & models', render: () => engineSection({ title: 'Claude Code', lede: 'Permission rules and memory shared by the Claude route.', providerId: 'claude-cli', harness: false, memory: true }), badge: () => 'Shared policy' },
+    { id: 'opencode', title: 'OpenCode', subtitle: 'Server, providers and approvals', icon: 'terminal', group: 'Agents & models', render: () => engineSection({ title: 'OpenCode', lede: 'OpenCode provider and OpenAI-compatible endpoints, including local Ollama/LM Studio.', providerId: 'opencode', cliProviderId: 'opencode-cli', harness: true }), badge: () => providerStatus('opencode').connected ? 'Connected' : 'Not connected' },
+    { id: 'opencode-page', title: 'OpenCode · Endpoints', subtitle: 'Custom OpenAI-compatible APIs', icon: 'globe', group: 'Agents & models', render: () => engineSection({ title: 'OpenCode', lede: 'Add any OpenAI- or Anthropic-compatible endpoint as a custom provider.', providerId: 'custom-openai', harness: false }), badge: () => providerStatus('custom-openai').connected ? 'Connected' : 'Not connected' },
+
+    { id: 'plugins', title: 'Custom Plugins', subtitle: 'Install and manage plugins and skills', icon: 'layers', group: 'Tools & runtime', render: sectionPlugins, badge: () => { try { const st = window.PDLMarketplace.loadState(); return `${Object.values(st.plugins || {}).filter((p) => p.installed).length} installed`; } catch { return '0 installed'; } } },
+    { id: 'slash', title: 'Slash Commands', subtitle: 'Your own / commands and what they expand to', icon: 'code', group: 'Tools & runtime', render: sectionSlash, badge: () => `${prefs.slashCommands.length} custom` },
+    { id: 'skills', title: 'Skills & Plugins', subtitle: 'Agent capabilities and extensions', icon: 'flask', group: 'Tools & runtime', render: sectionSkills, badge: () => { try { const st = window.PDLMarketplace.loadState(); return `${Object.values(st.skills || {}).filter((s) => s.installed).length} skills`; } catch { return '0 skills'; } } },
+    { id: 'terminal', title: 'Terminal & Shell', subtitle: 'Rootfs, styling and buffer size', icon: 'terminal', group: 'Tools & runtime', render: sectionTerminal, badge: () => { try { return window.PDLTerminal?.state?.()?.linux?.running ? 'Linux running' : 'Local'; } catch { return 'Local'; } } },
+    { id: 'commands', title: 'Commands & Permissions', subtitle: 'Auto-run policy, sandbox and approvals', icon: 'shield', group: 'Tools & runtime', render: sectionCommands, badge: () => POLICY_LABELS[prefs.permissions.policy] || 'Custom' },
+    { id: 'diagnostics', title: 'Diagnostics & Performance', subtitle: 'Network inspector, metrics and HUD', icon: 'bug', group: 'Tools & runtime', render: sectionDiagnostics, badge: () => prefs.diagnostics.hud ? 'HUD on' : 'Inspector' },
+
+    { id: 'backups', title: 'Backups & Restore', subtitle: 'Settings, projects, chats and ZIPs', icon: 'download', group: 'Data & privacy', render: sectionBackups, badge: () => 'Local' },
+    { id: 'data-protection', title: 'Data Loss Protection', subtitle: 'Space manager and factory reset', icon: 'database', group: 'Data & privacy', render: sectionDataProtection, badge: () => 'Safe reset' },
+
+    { id: 'jarvis', title: 'Jarvis', subtitle: 'Hands-free voice control of the app', icon: 'play', group: 'Assistant', render: sectionJarvis, badge: () => prefs.jarvis.enabled ? 'On' : 'Off' },
+
+    { id: 'termux', title: 'Termux Support', subtitle: 'Termux:API and the X11 desktop', icon: 'terminal', group: 'Linux runtime', render: () => sectionRuntime('termux'), badge: () => 'Bundled Ubuntu' },
+    { id: 'termux-api', title: 'Termux:API', subtitle: 'How termux-api commands are handled', icon: 'tools', group: 'Linux runtime', render: () => sectionRuntime('termux-api'), badge: () => 'Unavailable' },
+    { id: 'x11', title: 'X11 Desktop', subtitle: 'Graphical Linux apps with Termux:X11', icon: 'globe', group: 'Linux runtime', render: () => sectionRuntime('x11'), badge: () => 'Unavailable' },
+    { id: 'rea', title: 'REA · Reverse Engineering', subtitle: 'Analyze APKs, Flutter and native code', icon: 'bug', group: 'Linux runtime', render: () => sectionRuntime('rea'), badge: () => 'Not installed' },
+    { id: 'android-dev', title: 'Android Development', subtitle: 'Build Kotlin, Flutter and React Native', icon: 'cube', group: 'Linux runtime', render: () => sectionRuntime('android-dev'), badge: () => 'Use CI' },
+
+    { id: 'changelog', title: "What's New", subtitle: 'Every version and what changed', icon: 'clock', group: 'System', render: sectionChangelog, badge: () => `v${APP_VERSION}` },
+    { id: 'about', title: 'About & Info', subtitle: 'Version, package details and updates', icon: 'user', group: 'System', render: sectionAbout, badge: () => `v${APP_VERSION}` }
+  ];
+  const SECTION_MAP = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
+  const GROUPS = [
+    ['Experience', ['themes', 'appearance']],
+    ['Connectivity', ['servers', 'mcp', 'github', 'adb', 'android-automation']],
+    ['Agents & models', ['agents', 'antigravity', 'agy-cli', 'claude', 'claude-page', 'opencode', 'opencode-page']],
+    ['Tools & runtime', ['plugins', 'slash', 'skills', 'terminal', 'commands', 'diagnostics']],
+    ['Data & privacy', ['backups', 'data-protection']],
+    ['Assistant', ['jarvis']],
+    ['Linux runtime', ['termux', 'termux-api', 'x11', 'rea', 'android-dev']],
+    ['System', ['changelog', 'about']]
+  ];
+
+  /* ---------------- overlay shell ---------------- */
+
+  const ui = { current: 'main', stack: [], netFilter: 'all' };
+
+  function overlay() { return document.getElementById('settingsWrap'); }
+
+  function ensureOverlay() {
+    let wrap = overlay();
+    if (wrap) return wrap;
+    wrap = document.createElement('div');
+    wrap.id = 'settingsWrap';
+    wrap.className = 'settings-wrap';
+    wrap.hidden = true;
+    wrap.innerHTML = `
+      <header class="settings-topbar">
+        <button type="button" class="icon-btn" id="settingsBackBtn" aria-label="Back">${icon('chevron')}</button>
+        <div class="settings-titles"><h1 id="settingsTitle">Settings</h1><p id="settingsSubtitle">Configure your Quantum Lab experience</p></div>
+        <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Close settings">${icon('x')}</button>
+      </header>
+      <div class="settings-scroll"><div class="settings-body" id="settingsBody"></div></div>
+    `;
+    document.body.appendChild(wrap);
+    $('#settingsCloseBtn', wrap)?.addEventListener('click', close);
+    $('#settingsBackBtn', wrap)?.addEventListener('click', back);
+    wrap.addEventListener('click', onOverlayClick);
+    return wrap;
+  }
+
+  function open(sectionId = 'main') {
+    const wrap = ensureOverlay();
+    ui.stack = sectionId === 'main' ? [] : ['main'];
+    ui.current = SECTION_MAP[sectionId] ? sectionId : 'main';
+    wrap.hidden = false;
+    document.body.style.overflow = 'hidden';
+    render(ui.current);
+    applyPrefs();
+  }
+
+  function close() {
+    const wrap = overlay();
+    if (!wrap || wrap.hidden) return;
+    wrap.hidden = true;
+    document.body.style.overflow = '';
+    ui.current = 'main';
+    ui.stack = [];
+  }
+
+  function go(sectionId) {
+    if (!SECTION_MAP[sectionId]) return;
+    if (ui.current !== 'main') ui.stack.push(ui.current);
+    else ui.stack = ['main'];
+    ui.current = sectionId;
+    render(sectionId);
+  }
+
+  function back() {
+    if (!ui.stack.length) { render('main'); return; }
+    const prev = ui.stack.pop();
+    ui.current = prev || 'main';
+    render(ui.current);
+  }
+
+  function isOpen() {
+    const wrap = overlay();
+    return !!(wrap && !wrap.hidden);
+  }
+
+  function render(id) {
+    const wrap = ensureOverlay();
+    const body = $('#settingsBody', wrap);
+    const section = SECTION_MAP[id];
+    $('#settingsTitle', wrap).textContent = section ? section.title : 'Settings';
+    $('#settingsSubtitle', wrap).textContent = section ? section.subtitle : 'Configure your Quantum Lab experience';
+    const backBtn = $('#settingsBackBtn', wrap);
+    if (backBtn) backBtn.hidden = !section;
+    if (!section) {
+      body.innerHTML = renderMain();
+      bindGeneric(body);
+      $('.settings-scroll', wrap).scrollTop = 0;
+      return;
+    }
+    body.innerHTML = `<div class="settings-page">${section.render()}</div>`;
+    bindGeneric(body);
+    mountSection(id, body);
+    $('.settings-scroll', wrap).scrollTop = 0;
+  }
+
+  function renderMain() {
+    const groups = GROUPS.map(([label, ids]) => {
+      const rows = ids.map((id) => SECTION_MAP[id]).filter(Boolean).map(navRow).join('');
+      return `<section class="settings-group"><h2 class="settings-group-label">${esc(label)}</h2><div class="settings-list">${rows}</div></section>`;
+    }).join('');
+    return `
+      <div class="settings-hero">
+        <img src="./icons/icon-192.png" alt="" />
+        <div>
+          <h2>Settings &amp; Preferences</h2>
+          <p>AntiGem-style controls for Quantum Lab · v${APP_VERSION}</p>
+          <span class="settings-hero-badge">${SECTIONS.length} sections</span>
+        </div>
+      </div>
+      ${groups}
+      <p class="set-note center">Settings are stored locally on this device. Nothing is uploaded.</p>
+    `;
+  }
+
+  /* ---------------- generic binding ---------------- */
+
+  function bindGeneric(root) {
+    root.querySelectorAll('[data-pref]').forEach((el) => {
+      const path = el.dataset.pref;
+      const kind = el.dataset.kind || (el.type === 'checkbox' ? 'bool' : 'string');
+      const eventName = el.type === 'range' ? 'input' : 'change';
+      const handler = () => {
+        let value = el.type === 'checkbox' ? el.checked : el.value;
+        if (kind === 'number') value = Number(value);
+        setPath(path, value);
+      };
+      el.addEventListener(eventName, handler);
+    });
+  }
+
+  function onOverlayClick(event) {
+    const target = event.target.closest('[data-set-section]');
+    if (target) { go(target.dataset.setSection); return; }
+    const action = event.target.closest('[data-set-action]');
+    if (action) { runAction(action.dataset.setAction, action); return; }
+    const provider = event.target.closest('[data-set-provider]');
+    if (provider) {
+      window.PDLStudios?.openProviderSheet?.(provider.dataset.setProvider);
+      return;
+    }
+  }
+
+  /* ---------------- actions ---------------- */
+
+  async function runAction(action) {
+    switch (action) {
+      case 'save-backend': await saveBackend(); break;
+      case 'test-backend': await testBackend(); break;
+      case 'generate-token': generateToken(); break;
+      case 'install-linux': linuxAction('install'); break;
+      case 'start-linux': linuxAction('start'); break;
+      case 'stop-linux': linuxAction('stop'); break;
+      case 'refresh-linux': linuxAction('refresh'); break;
+      case 'open-terminal': close(); window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'terminal' } })); break;
+      case 'open-agent-team': close(); window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } })); break;
+      case 'open-marketplace': window.PDLStudios?.openMarketplaceStudio?.('plugins'); break;
+      case 'open-marketplace-skills': window.PDLStudios?.openMarketplaceStudio?.('skills'); break;
+      case 'open-github': window.PDLStudios?.openGitHubStudio?.(); break;
+      case 'open-harnesses': window.QLHarnesses?.openHarnessesSheet?.(); break;
+      case 'open-apk-studio': close(); window.PDLStudios?.openApkStudio?.(); break;
+      case 'add-mcp': addMcp(); break;
+      case 'add-slash': addSlash(); break;
+      case 'add-rule': addRule(); break;
+      case 'export-backup': exportBackup(); break;
+      case 'import-backup': $('#backupFile')?.click(); break;
+      case 'export-project': exportProject(); break;
+      case 'clear-cache': clearCache(); break;
+      case 'factory-reset': factoryReset(); break;
+      case 'jarvis-listen': startListening(); break;
+      case 'jarvis-test': testVoice(); break;
+      case 'check-updates': checkUpdates(); break;
+      case 'open-repo': openUrl('https://github.com/abidsheraniabro-design/quantum-lab'); break;
+      case 'open-apk': openUrl('https://github.com/abidsheraniabro-design/quantum-lab/releases/download/apk-latest/pocket-dev-lab-release.apk'); break;
+      case 'clear-net': netLog.length = 0; renderNetlog(); break;
+      default: break;
+    }
+  }
+
+  /* ---------------- backend ---------------- */
+
+  async function saveBackend() {
+    const url = ($('#setBackendUrl')?.value || '').trim();
+    const token = ($('#setBackendToken')?.value || '').trim();
+    if (!url) { notify('Enter a WebSocket URL first'); return; }
+    if (!/^wss?:\/\//i.test(url)) { notify('URL must start with ws:// or wss://'); return; }
+    try {
+      await window.PDLTerminal?.saveBackend?.(url, token);
+      setPath('servers.mode', 'server');
+      notify(token ? 'Backend saved and connecting' : 'Backend saved');
+    } catch (err) {
+      notify(err?.message || 'Could not save backend');
+    }
+  }
+
+  async function testBackend() {
+    const url = ($('#setBackendUrl')?.value || '').trim();
+    const token = ($('#setBackendToken')?.value || '').trim();
+    const out = $('#backendProbe');
+    if (!url || !/^wss?:\/\//i.test(url)) { if (out) out.textContent = 'Enter a ws:// or wss:// URL first.'; return; }
+    if (out) out.textContent = 'Connecting…';
+    let socket;
+    try {
+      const started = performance.now();
+      const result = await new Promise((resolve, reject) => {
+        socket = new WebSocket(url);
+        const timer = setTimeout(() => { try { socket.close(); } catch { /* ignore */ } reject(new Error('Timed out after 7s')); }, 7000);
+        socket.onopen = () => {
+          try { socket.send(JSON.stringify({ type: 'auth', token })); } catch { /* ignore */ }
+        };
+        socket.onmessage = (event) => {
+          let msg = null;
+          try { msg = JSON.parse(event.data); } catch { /* ignore */ }
+          if (!msg) return;
+          if (msg.type === 'auth' || msg.type === 'pong') {
+            clearTimeout(timer);
+            resolve({ ms: performance.now() - started });
+            try { socket.close(); } catch { /* ignore */ }
+          } else if (msg.type === 'error') {
+            clearTimeout(timer);
+            reject(new Error(msg.message || 'Server rejected the connection'));
+            try { socket.close(); } catch { /* ignore */ }
+          }
+        };
+        socket.onerror = () => { clearTimeout(timer); reject(new Error('Connection failed')); };
+      });
+      if (out) out.textContent = `✓ Connected in ${Math.round(result.ms)} ms`;
+    } catch (err) {
+      if (out) out.textContent = `✗ ${err.message || 'Connection failed'}`;
+    }
+  }
+
+  function generateToken() {
+    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    try {
+      const bytes = new Uint8Array(18);
+      crypto.getRandomValues(bytes);
+      bytes.forEach((b) => { out += chars[b % chars.length]; });
+    } catch {
+      for (let i = 0; i < 18; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const input = $('#setBackendToken');
+    if (input) { input.value = out; input.focus(); }
+  }
+
+  function linuxAction(kind) {
+    const probe = $('#linuxProbe');
+    try {
+      if (kind === 'install') { window.PDLTerminal?.installLinux?.(); if (probe) probe.textContent = 'Install / repair started. Watch the completion toast.'; }
+      else if (kind === 'start') { window.PDLTerminal?.startLinux?.(); if (probe) probe.textContent = 'Starting the Ubuntu runtime…'; }
+      else if (kind === 'stop') { window.PDLTerminal?.stopLinux?.(); if (probe) probe.textContent = 'Stopping the runtime…'; }
+      else { window.PDLTerminal?.linuxStatus?.(); if (probe) probe.textContent = 'Status refreshed.'; }
+    } catch (err) { if (probe) probe.textContent = err?.message || 'Runtime action failed'; }
+  }
+
+  /* ---------------- mcp / slash / rules ---------------- */
+
+  function uid(prefix) { return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+
+  const MCP_PRESETS = {
+    browser: { name: 'Browser Automation', transport: 'http', url: '' },
+    terminal: { name: 'Terminal Tools', transport: 'http', url: '' },
+    android: { name: 'Android Bridge', transport: 'http', url: '' },
+    cascade: { name: 'Cascade Catalog', transport: 'http', url: '' }
+  };
+
+  function addMcp() {
+    const name = ($('#mcpName')?.value || '').trim();
+    const transport = $('#mcpTransport')?.value || 'http';
+    const url = ($('#mcpUrl')?.value || '').trim();
+    if (!name) { notify('Name the MCP server first'); return; }
+    prefs.mcpServers.push({ id: uid('mcp'), name, transport, url, createdAt: Date.now() });
+    persist();
+    render('mcp');
+    notify('MCP server saved');
+  }
+
+  function addSlash() {
+    let trigger = ($('#slashTrigger')?.value || '').trim();
+    const expansion = ($('#slashExpansion')?.value || '').trim();
+    if (!trigger || !expansion) { notify('Enter a trigger and expansion'); return; }
+    if (!trigger.startsWith('/')) trigger = '/' + trigger;
+    if (prefs.slashCommands.some((c) => c.trigger === trigger)) { notify('That trigger already exists'); return; }
+    prefs.slashCommands.push({ id: uid('slash'), trigger, expansion, createdAt: Date.now() });
+    persist();
+    render('slash');
+    notify(`${trigger} saved`);
+  }
+
+  function addRule() {
+    const type = $('#ruleType')?.value || 'command';
+    const decision = $('#ruleDecision')?.value || 'ask';
+    const pattern = ($('#rulePattern')?.value || '').trim() || '*';
+    prefs.permissions.rules.push({ id: uid('rule'), type, decision, pattern });
+    persist();
+    render('commands');
+    notify('Permission rule saved');
+  }
+
+  function matchesPattern(pattern, value) {
+    const pat = String(pattern || '*').trim();
+    const v = String(value || '');
+    if (!pat || pat === '*') return true;
+    if (pat.endsWith('*')) return v.startsWith(pat.slice(0, -1));
+    return v === pat || v.startsWith(`${pat} `);
+  }
+
+  async function confirmCommand(command) {
+    if (!window.PDLShell?.confirmSheet) return true;
+    return new Promise((resolve) => {
+      window.PDLShell.confirmSheet({
+        title: 'Run this command?',
+        message: command,
+        confirmLabel: 'Run anyway'
+      }, () => resolve(true));
+      const wrap = document.getElementById('sheetWrap');
+      const observer = new MutationObserver(() => {
+        if (wrap && wrap.hidden) { observer.disconnect(); resolve(false); }
+      });
+      if (wrap) observer.observe(wrap, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
+
+  async function gateCommand(command) {
+    const cmd = String(command || '').trim();
+    if (!cmd) return false;
+    const name = cmd.split(/\s+/)[0].replace(/^.*\//, '');
+    const rules = prefs.permissions.rules || [];
+    const denied = rules.find((r) => r.decision === 'deny' && r.type === 'command' && (matchesPattern(r.pattern, cmd) || matchesPattern(r.pattern, name)));
+    if (denied) { notify(`Blocked by permission rule: ${denied.pattern}`); return false; }
+    const allowed = rules.find((r) => r.decision === 'allow' && r.type === 'command' && (matchesPattern(r.pattern, cmd) || matchesPattern(r.pattern, name)));
+    if (allowed) return true;
+    const p = prefs.permissions;
+    if (p.policy === 'turbo' || p.autoRun) return true;
+    if (p.policy === 'ask' || rules.some((r) => r.decision === 'ask' && r.type === 'command' && matchesPattern(r.pattern, cmd))) {
+      return await confirmCommand(cmd);
+    }
+    return true;
+  }
+
+  function canExecute(command) {
+    const cmd = String(command || '').trim();
+    const name = cmd.split(/\s+/)[0].replace(/^.*\//, '');
+    return !(prefs.permissions.rules || []).some((r) => r.decision === 'deny' && r.type === 'command' && (matchesPattern(r.pattern, cmd) || matchesPattern(r.pattern, name)));
+  }
+
+  /* ---------------- backups ---------------- */
+
+  function exportBackup() {
+    let sessions = [];
+    try { sessions = JSON.parse(localStorage.getItem('pdl.chat.sessions.v1') || '[]'); } catch { /* ignore */ }
+    const data = {
+      app: 'quantum-lab',
+      version: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      prefs,
+      settings: (() => { try { return window.PDLVault.loadSettings(); } catch { return {}; } })(),
+      projects: (() => { try { return window.PDLVault.loadProjects(); } catch { return []; } })(),
+      providerConfig: (() => { try { return JSON.parse(localStorage.getItem('pdl.providers.config.v1') || '{}'); } catch { return {}; } })(),
+      chatPrefs: (() => { try { return JSON.parse(localStorage.getItem('pdl.chat.prefs.v1') || '{}'); } catch { return {}; } })(),
+      sessions,
+      marketplace: (() => { try { return JSON.parse(localStorage.getItem('pdl.marketplace.v1') || '{}'); } catch { return {}; } })()
+    };
+    download(`quantum-lab-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify(data, null, 2));
+    notify('Backup downloaded (secrets excluded)');
+  }
+
+  function importBackup(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try { data = JSON.parse(String(reader.result)); } catch { notify('That file is not valid JSON'); return; }
+      if (!data || data.app !== 'quantum-lab') { notify('Not a Quantum Lab backup'); return; }
+      window.PDLShell?.confirmSheet?.({
+        title: 'Restore this backup?',
+        message: 'Your current preferences, projects list, chat sessions and marketplace state will be replaced. API keys and terminal tokens are not part of the backup.',
+        confirmLabel: 'Restore'
+      }, () => {
+        const set = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } };
+        if (data.prefs) set('pdl.prefs.v1', data.prefs);
+        if (data.settings) set('pdl.settings.v1', data.settings);
+        if (Array.isArray(data.projects)) set('pdl.projects.v1', data.projects);
+        if (data.providerConfig) set('pdl.providers.config.v1', data.providerConfig);
+        if (data.chatPrefs) set('pdl.chat.prefs.v1', data.chatPrefs);
+        if (Array.isArray(data.sessions)) set('pdl.chat.sessions.v1', data.sessions);
+        if (data.marketplace) set('pdl.marketplace.v1', data.marketplace);
+        notify('Backup restored — reloading');
+        setTimeout(() => location.reload(), 900);
+      });
+    };
+    reader.readAsText(file);
+  }
+
+  async function exportProject() {
+    const id = $('#backupProject')?.value;
+    if (!id) { notify('Create a project first'); return; }
+    try {
+      const project = (window.PDLVault.loadProjects() || []).find((p) => p.id === id);
+      await window.PDLVault.exportProjectZip(id, project?.name || 'project');
+      notify('Project ZIP downloaded');
+    } catch (err) { notify(err?.message || 'ZIP export failed'); }
+  }
+
+  /* ---------------- data protection ---------------- */
+
+  async function clearCache() {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+      sessionStorage.clear();
+      notify('Temporary cache cleared');
+      updateStorageMeter();
+    } catch { notify('Could not clear cache'); }
+  }
+
+  async function updateStorageMeter() {
+    try {
+      const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+      const u = $('#dpUsage'); const q = $('#dpQuota'); const m = $('#dpMeter');
+      if (u) u.textContent = formatBytes(usage);
+      if (q) q.textContent = quota ? formatBytes(quota) : 'unavailable';
+      if (m) m.style.width = `${quota ? Math.min(100, (usage / quota) * 100) : 0}%`;
+    } catch {
+      const u = $('#dpUsage'); if (u) u.textContent = 'unavailable';
+    }
+  }
+
+  async function factoryReset() {
+    if (($('#resetPhrase')?.value || '').trim() !== 'iknowwhatiamdoing') { notify('Type the phrase exactly'); return; }
+    try {
+      await window.PDLVault.clearSecrets();
+      window.PDLVault.clearAuditLog();
+      localStorage.clear();
+      sessionStorage.clear();
+      indexedDB.deleteDatabase('pdl-fs-v1');
+      indexedDB.deleteDatabase('pdl-history-v1');
+      indexedDB.deleteDatabase('pdl-vault-v1');
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+      notify('Factory reset complete');
+      setTimeout(() => location.reload(), 800);
+    } catch (err) { notify(err?.message || 'Reset failed'); }
+  }
+
+  /* ---------------- diagnostics ---------------- */
+
+  const netLog = [];
+  let fetchPatched = false;
+
+  function patchFetch() {
+    if (fetchPatched || typeof window.fetch !== 'function') return;
+    fetchPatched = true;
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = String(init.method || (input && input.method) || 'GET').toUpperCase();
+      const started = performance.now();
+      try {
+        const res = await original(input, init);
+        recordNet({ url, method, status: res.status, ok: res.ok, ms: performance.now() - started });
+        return res;
+      } catch (err) {
+        recordNet({ url, method, status: 0, ok: false, ms: performance.now() - started, error: err?.message || 'network error' });
+        throw err;
+      }
+    };
+  }
+
+  function recordNet(entry) {
+    if (!prefs.diagnostics.netInspector) return;
+    netLog.unshift({ ...entry, at: Date.now() });
+    if (netLog.length > NET_LOG_LIMIT) netLog.length = NET_LOG_LIMIT;
+    if (ui.current === 'diagnostics' && isOpen()) renderNetlog();
+  }
+
+  function netFiltered() {
+    if (ui.netFilter === 'errors') return netLog.filter((e) => !e.ok || (e.status && e.status >= 400));
+    if (ui.netFilter === 'ai') return netLog.filter((e) => /generativelanguage|openrouter|groq|api\.openai|anthropic|ollama|deepseek|huggingface/i.test(e.url));
+    return netLog;
+  }
+
+  function renderNetlog() {
+    const host = $('#netLog');
+    if (!host) return;
+    const rows = netFiltered().slice(0, 50);
+    host.innerHTML = rows.length ? rows.map((e) => `<div class="set-netrow ${e.ok ? '' : 'is-error'}">
+      <span class="set-netmethod">${esc(e.method)}</span>
+      <span class="set-neturl" title="${esc(e.url)}">${esc(e.url.replace(/^https?:\/\//, '').slice(0, 64))}</span>
+      <span class="set-netstatus">${e.status || 'ERR'}</span>
+      <span class="set-nettime">${Math.round(e.ms)}ms</span>
+    </div>`).join('') : '<p class="set-hint">No network calls captured yet.</p>';
+    const count = $('#netCount');
+    if (count) count.textContent = `${netLog.length} call${netLog.length === 1 ? '' : 's'}`;
+  }
+
+  let hudEl = null;
+  let hudRaf = null;
+  let hudFrames = 0;
+  let hudLast = 0;
+  let hudFps = 0;
+
+  function applyHud() {
+    const should = !!prefs.diagnostics.hud;
+    if (should && !hudEl) {
+      hudEl = document.createElement('button');
+      hudEl.type = 'button';
+      hudEl.className = 'ql-hud';
+      hudEl.id = 'qlHud';
+      hudEl.innerHTML = '<span class="ql-hud-dot"></span><span id="qlHudText">online</span>';
+      hudEl.addEventListener('click', () => open('diagnostics'));
+      document.body.appendChild(hudEl);
+      hudFrames = 0;
+      hudLast = performance.now();
+      const tick = (now) => {
+        if (!hudEl) return;
+        hudFrames += 1;
+        if (now - hudLast >= 1000) {
+          hudFps = Math.round((hudFrames * 1000) / (now - hudLast));
+          hudFrames = 0;
+          hudLast = now;
+          const text = $('#qlHudText');
+          if (text) text.textContent = `${navigator.onLine ? 'online' : 'offline'} · ${hudFps}fps · ${netLog.length} req`;
+        }
+        hudRaf = requestAnimationFrame(tick);
+      };
+      hudRaf = requestAnimationFrame(tick);
+      const text = $('#qlHudText');
+      if (text) text.textContent = `${navigator.onLine ? 'online' : 'offline'} · 0 req`;
+    } else if (!should && hudEl) {
+      if (hudRaf) cancelAnimationFrame(hudRaf);
+      hudRaf = null;
+      hudEl.remove();
+      hudEl = null;
+    }
+  }
+
+  async function checkUpdates() {
+    const probe = $('#updateProbe');
+    if (probe) probe.textContent = 'Checking GitHub releases…';
+    try {
+      const res = await fetch('https://api.github.com/repos/abidsheraniabro-design/quantum-lab/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
+      const data = await res.json();
+      const latest = String(data.tag_name || '').replace(/^v/, '');
+      if (probe) probe.textContent = latest && latest !== APP_VERSION
+        ? `Latest release v${latest} — you are on v${APP_VERSION}. Open the release page to update.`
+        : `You are up to date on v${APP_VERSION}.`;
+    } catch (err) {
+      if (probe) probe.textContent = `Update check failed: ${err.message || 'offline'}`;
+    }
+  }
+
+  /* ---------------- jarvis ---------------- */
+
+  let jarvisRec = null;
+  let jarvisOrb = null;
+  let wakeLock = null;
+  let listening = false;
+
+  function speechRecognition() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function applyJarvis() {
+    const on = !!prefs.jarvis.enabled;
+    if (on && !jarvisOrb) {
+      jarvisOrb = document.createElement('button');
+      jarvisOrb.type = 'button';
+      jarvisOrb.id = 'jarvisOrb';
+      jarvisOrb.className = `jarvis-orb orb-${prefs.jarvis.orb || 'aurora'}`;
+      jarvisOrb.innerHTML = `<svg class="ico"><use href="#i-mic"/></svg>`;
+      jarvisOrb.title = 'Jarvis — tap to talk';
+      jarvisOrb.addEventListener('click', startListening);
+      document.body.appendChild(jarvisOrb);
+    } else if (!on && jarvisOrb) {
+      jarvisOrb.remove();
+      jarvisOrb = null;
+      stopListening();
+    }
+    if (jarvisOrb) jarvisOrb.className = `jarvis-orb orb-${prefs.jarvis.orb || 'aurora'}${listening ? ' is-listening' : ''}`;
+  }
+
+  async function acquireWakeLock() {
+    if (!prefs.jarvis.keepAwake || wakeLock) return;
+    try {
+      if (navigator.wakeLock?.request) wakeLock = await navigator.wakeLock.request('screen');
+    } catch { /* ignore */ }
+  }
+
+  function releaseWakeLock() {
+    try { wakeLock?.release?.(); } catch { /* ignore */ }
+    wakeLock = null;
+  }
+
+  function startListening() {
+    const SR = speechRecognition();
+    if (!SR) { notify('Speech recognition is not available in this browser'); return; }
+    if (listening) { stopListening(); return; }
+    try {
+      jarvisRec = new SR();
+      jarvisRec.lang = navigator.language || 'en-US';
+      jarvisRec.interimResults = false;
+      jarvisRec.maxAlternatives = 1;
+      jarvisRec.continuous = false;
+      jarvisRec.onstart = () => {
+        listening = true;
+        jarvisOrb?.classList.add('is-listening');
+        notify('Jarvis listening…');
+        acquireWakeLock();
+      };
+      jarvisRec.onerror = (event) => {
+        notify(`Jarvis: ${event.error || 'microphone error'}`);
+        stopListening();
+      };
+      jarvisRec.onend = () => {
+        listening = false;
+        jarvisOrb?.classList.remove('is-listening');
+        releaseWakeLock();
+        if (prefs.jarvis.continuous && prefs.jarvis.enabled) setTimeout(() => startListening(), 700);
+      };
+      jarvisRec.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) transcript += event.results[i][0].transcript;
+        handleVoice(transcript.trim());
+      };
+      jarvisRec.start();
+    } catch (err) {
+      notify(err?.message || 'Could not start the microphone');
+    }
+  }
+
+  function stopListening() {
+    try { jarvisRec?.stop?.(); } catch { /* ignore */ }
+    jarvisRec = null;
+    listening = false;
+    jarvisOrb?.classList.remove('is-listening');
+    releaseWakeLock();
+  }
+
+  function handleVoice(raw) {
+    if (!raw) return;
+    let text = raw;
+    const cancel = (prefs.jarvis.cancelPhrase || '').trim().toLowerCase();
+    if (cancel && text.toLowerCase().includes(cancel)) { notify('Jarvis cancelled'); return; }
+    const wake = (prefs.jarvis.wakePhrase || '').trim();
+    if (wake && text.toLowerCase().startsWith(wake.toLowerCase())) text = text.slice(wake.length).trim();
+    const send = (prefs.jarvis.sendPhrase || '').trim().toLowerCase();
+    if (send && text.toLowerCase().endsWith(send)) text = text.slice(0, -send.length).trim();
+    if (!text) return;
+    if (prefs.jarvis.screenContext) {
+      const view = document.querySelector('.view.is-active')?.dataset?.view || 'ai';
+      text = `${text} (current screen: ${view})`;
+    }
+    window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+    try { window.PDLChat?.showTab?.('chat'); } catch { /* ignore */ }
+    const input = $('#aiChatInput');
+    if (input) { input.value = text; input.focus(); }
+    if (prefs.jarvis.autoSend) {
+      try { window.PDLChat?.send?.(text); } catch { /* ignore */ }
+    } else {
+      notify('Transcript placed in the chat box');
+    }
+  }
+
+  function testVoice() {
+    if (!('speechSynthesis' in window)) { notify('Voice output is not available'); return; }
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(prefs.jarvis.userName ? `Ready, ${prefs.jarvis.userName}.` : 'Quantum Lab voice output is ready.');
+      u.rate = Number(prefs.jarvis.rate) || 1;
+      u.pitch = Number(prefs.jarvis.pitch) || 1;
+      speechSynthesis.speak(u);
+    } catch { notify('Voice output failed'); }
+  }
+
+  function speak(text) {
+    if (!prefs.jarvis.enabled || !prefs.jarvis.voice || prefs.jarvis.quiet) return;
+    if (!('speechSynthesis' in window)) return;
+    const clean = String(text || '')
+      .replace(/```[\s\S]*?```/g, ' code block ')
+      .replace(/[#*_>`~\[\]()]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 520);
+    if (!clean) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.rate = Number(prefs.jarvis.rate) || 1;
+      u.pitch = Number(prefs.jarvis.pitch) || 1;
+      speechSynthesis.speak(u);
+    } catch { /* ignore */ }
+  }
+
+  /* ---------------- section mounts ---------------- */
+
+  function mountSection(id, body) {
+    if (id === 'themes') {
+      $$('[data-theme-mode]', body).forEach((btn) => btn.addEventListener('click', () => {
+        setPath('theme.mode', btn.dataset.themeMode);
+        render('themes');
+      }));
+      $$('[data-palette]', body).forEach((btn) => btn.addEventListener('click', () => {
+        const p = PALETTE_MAP[btn.dataset.palette];
+        if (!p) return;
+        const patch = { theme: { palette: p.id, mode: p.mode } };
+        patchPrefs(patch);
+        render('themes');
+        notify(`${p.name} theme applied`);
+      }));
+    }
+
+    if (id === 'appearance') {
+      const range = $('#scaleRange', body);
+      const pct = $('#scalePct', body);
+      const preview = $('#scalePreview', body);
+      range?.addEventListener('input', () => {
+        const v = Number(range.value);
+        if (pct) pct.textContent = `${v}%`;
+        setPath('appearance.chatScale', v / 100);
+        if (preview) preview.style.fontSize = `calc(13px * ${v / 100})`;
+        $$('#scalePresets .set-chip', body).forEach((chip) => chip.classList.toggle('is-active', Number(chip.dataset.scale) === v));
+      });
+      $$('[data-scale]', body).forEach((chip) => chip.addEventListener('click', () => {
+        const v = Number(chip.dataset.scale);
+        setPath('appearance.chatScale', v / 100);
+        render('appearance');
+      }));
+    }
+
+    if (id === 'servers') {
+      $$('[data-server-mode]', body).forEach((btn) => btn.addEventListener('click', () => {
+        setPath('servers.mode', btn.dataset.serverMode);
+        render('servers');
+      }));
+    }
+
+    if (id === 'mcp') {
+      $$('[data-mcp-preset]', body).forEach((btn) => btn.addEventListener('click', () => {
+        const preset = MCP_PRESETS[btn.dataset.mcpPreset];
+        if (!preset) return;
+        prefs.mcpServers.push({ id: uid('mcp'), name: preset.name, transport: preset.transport, url: preset.url, createdAt: Date.now() });
+        persist();
+        render('mcp');
+        notify('Template added — enter its endpoint URL');
+      }));
+      $$('[data-mcp-remove]', body).forEach((btn) => btn.addEventListener('click', () => {
+        prefs.mcpServers = prefs.mcpServers.filter((s) => s.id !== btn.dataset.mcpRemove);
+        persist();
+        render('mcp');
+      }));
+      $$('[data-mcp-test]', body).forEach((btn) => btn.addEventListener('click', async () => {
+        const server = prefs.mcpServers.find((s) => s.id === btn.dataset.mcpTest);
+        const out = $(`#mcpProbe-${btn.dataset.mcpTest}`);
+        if (!server || !server.url) { if (out) out.textContent = 'Add an endpoint URL first.'; return; }
+        if (out) out.textContent = 'Probing…';
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const started = performance.now();
+          const res = await fetch(server.url, { method: 'GET', signal: ctrl.signal });
+          clearTimeout(timer);
+          if (out) out.textContent = `Endpoint responded ${res.status} in ${Math.round(performance.now() - started)} ms.`;
+        } catch (err) {
+          if (out) out.textContent = `Probe failed: ${err?.message || 'unreachable'} (CORS may block browsers).`;
+        }
+      }));
+    }
+
+    if (id === 'plugins') {
+      $$('[data-plugin-toggle]', body).forEach((el) => el.addEventListener('change', () => {
+        try { window.PDLMarketplace.togglePlugin(el.dataset.pluginToggle, el.checked); notify(el.checked ? 'Plugin enabled' : 'Plugin disabled'); } catch { /* ignore */ }
+      }));
+    }
+
+    if (id === 'slash') {
+      $$('[data-slash-remove]', body).forEach((btn) => btn.addEventListener('click', () => {
+        prefs.slashCommands = prefs.slashCommands.filter((c) => c.id !== btn.dataset.slashRemove);
+        persist();
+        render('slash');
+      }));
+    }
+
+    if (id === 'terminal') {
+      const range = $('#termFontRange', body);
+      const label = $('#termFontPct', body);
+      range?.addEventListener('input', () => {
+        const v = Number(range.value);
+        if (label) label.textContent = `${v} px`;
+        setPath('terminal.fontSize', v);
+      });
+    }
+
+    if (id === 'commands') {
+      $$('[data-policy]', body).forEach((btn) => btn.addEventListener('click', () => {
+        const policy = btn.dataset.policy;
+        const patch = { permissions: { policy } };
+        if (policy === 'turbo') { patch.permissions.autoRun = true; patch.permissions.reviewEdits = false; }
+        if (policy === 'balanced' || policy === 'standard') { patch.permissions.autoRun = true; patch.permissions.reviewEdits = true; }
+        if (policy === 'ask') { patch.permissions.autoRun = false; patch.permissions.reviewEdits = true; }
+        patchPrefs(patch);
+        render('commands');
+      }));
+      $$('[data-rule-template]', body).forEach((chip) => chip.addEventListener('click', () => {
+        const input = $('#rulePattern', body);
+        if (input) input.value = chip.dataset.ruleTemplate;
+      }));
+      $$('[data-rule-remove]', body).forEach((btn) => btn.addEventListener('click', () => {
+        prefs.permissions.rules = prefs.permissions.rules.filter((r) => r.id !== btn.dataset.ruleRemove);
+        persist();
+        render('commands');
+      }));
+    }
+
+    if (id === 'backups') {
+      $('#backupFile', body)?.addEventListener('change', (event) => {
+        const file = event.target.files?.[0];
+        if (file) importBackup(file);
+      });
+    }
+
+    if (id === 'data-protection') {
+      updateStorageMeter();
+      const input = $('#resetPhrase', body);
+      const btn = $('#resetBtn', body);
+      input?.addEventListener('input', () => { if (btn) btn.disabled = input.value.trim() !== 'iknowwhatiamdoing'; });
+    }
+
+    if (id === 'diagnostics') {
+      renderNetlog();
+      $$('[data-net-filter]', body).forEach((chip) => chip.addEventListener('click', () => {
+        ui.netFilter = chip.dataset.netFilter;
+        $$('[data-net-filter]', body).forEach((c) => c.classList.toggle('is-active', c === chip));
+        renderNetlog();
+      }));
+      window.addEventListener('pdl:net-log', renderNetlog, { once: true });
+    }
+
+    if (id === 'jarvis') {
+      const listenBtn = body.querySelector('[data-set-action="jarvis-listen"]');
+      if (listenBtn) listenBtn.textContent = listening ? 'Stop listening' : 'Start listening';
+    }
+
+    if (id === 'about') {
+      // update probe text is filled on demand
+    }
+  }
+
+  /* ---------------- helper exports ---------------- */
+
+  function expandSlash(text) {
+    let value = String(text || '');
+    if (!value.trim().startsWith('/')) return value;
+    const first = value.trim().split(/\s+/)[0];
+    const rest = value.trim().slice(first.length).trim();
+    const cmd = (prefs.slashCommands || []).find((c) => c.trigger === first);
+    if (!cmd) return value;
+    return `${cmd.expansion}${rest ? `\n\n${rest}` : ''}`;
+  }
+
+  function contextPrompt() {
+    const parts = [];
+    const global = String(prefs.agents.globalContext || '').trim();
+    if (global) parts.push(`User's global instructions:\n${global}`);
+    const memory = String(prefs.claudeMemory || '').trim();
+    if (memory) parts.push(`Stored project memory:\n${memory}`);
+    const persona = String(prefs.jarvis.persona || '').trim();
+    const userName = String(prefs.jarvis.userName || '').trim();
+    if (persona || userName) parts.push(`Voice assistant persona${userName ? ` for ${userName}` : ''}:\n${persona || 'Be concise and helpful.'}`);
+    return parts.join('\n\n');
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function notify(message) {
+    if (window.PDLNotify) window.PDLNotify(message);
+    else if (isOpen()) {
+      const node = document.createElement('div');
+      node.className = 'settings-inline-toast';
+      node.textContent = message;
+      overlay()?.appendChild(node);
+      setTimeout(() => node.remove(), 2200);
+    }
+  }
+
+  /* ---------------- boot ---------------- */
+
+  // Network logging must start before other modules make calls.
+  patchFetch();
+  applyPrefs();
+
+  try {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = () => { if (prefs.theme.mode === 'auto') applyPrefs(); };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  } catch { /* ignore */ }
+
+  window.addEventListener('pdl:assistant-complete', (event) => {
+    const text = event.detail?.text || '';
+    if (prefs.agents.vibrate && navigator.vibrate) { try { navigator.vibrate(35); } catch { /* ignore */ } }
+    if (prefs.jarvis.enabled && prefs.jarvis.voice) speak(text);
+  });
+
+  window.addEventListener('online', () => { const elx = $('#qlHudText'); if (elx) elx.textContent = 'online'; });
+  window.addEventListener('offline', () => { const elx = $('#qlHudText'); if (elx) elx.textContent = 'offline'; });
+
+  window.PDLSettings = {
+    version: APP_VERSION,
+    prefs: () => clone(prefs),
+    save: patchPrefs,
+    set: setPath,
+    open,
+    close,
+    isOpen,
+    apply: applyPrefs,
+    sections: () => SECTIONS.map((s) => ({ id: s.id, title: s.title, group: s.group })),
+    expandSlash,
+    contextPrompt,
+    gateCommand,
+    canExecute,
+    notify,
+    getNetworkLog: () => clone(netLog),
+    clicks: { updateStorageMeter }
+  };
+})();

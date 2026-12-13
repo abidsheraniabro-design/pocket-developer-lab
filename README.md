@@ -2,7 +2,7 @@
 
 An AI-powered software development laboratory for Android — streaming AI chat, projects, four collaborating AI agents, mobile CodeMirror IDE, a real on-device Linux terminal, GitHub Git Data sync, Project Doctor, API & SQL studios, website deployment, and real Gradle APK builds, designed to run on $0 free infrastructure.
 
-## What is shipped (v1.3.2)
+## What is shipped (v1.4.0)
 
 ### 1. Build & Distribution
 - **Real signed Android APK** — GitHub Actions compiles the Android shell (`android/`) with Gradle 8.7 + AGP 8.5.2 (compileSdk 34, minSdk 24), signs it with the release keystore, verifies with `apksigner`, and publishes to [`apk-latest`](https://github.com/abidsheraniabro-design/quantum-lab/releases/tag/apk-latest).
@@ -46,6 +46,14 @@ PDL_TERM_TOKEN="$(openssl rand -hex 16)" node server/terminal-server.mjs
 - **Database Studio**: In-browser SQL engine (`CREATE TABLE`, `INSERT`, `SELECT`, `UPDATE`, `DELETE`, `SHOW TABLES`, `DESCRIBE`) + Supabase PostgREST connector.
 - **Website Deployment Studio**: Deploy directly to GitHub Pages, Netlify (File Digest API), and Vercel, plus per-project env vars.
 - **Extensions Marketplace (`web/marketplace.js`)**: Installable functional plugins, service connectors, AI skill prompt packs, and local extension publisher.
+
+### 7. Settings & Preferences (AntiGem-style)
+- **New settings hub (`web/settings.js`)**: opened from the gear, the drawer, or Profile → Settings & Preferences. 30 sections grouped like AntiGem, with live status badges and local persistence in `pdl.prefs.v1`.
+- **Themes & appearance**: Auto/Light/Dark modes, the full 25-palette gallery, chat text scaling from 75–160% with presets and live preview, code wrapping, compact chat, reduce-motion and header-icon toggles.
+- **Connectivity & agents**: WebSocket bridge URL/token with a real auth probe, MCP server registry with reachability checks, GitHub account status, agent enable/disable and global instructions, Antigravity/Claude/OpenCode provider pages.
+- **Tools & runtime**: terminal font/cursor/scrollback/palette controls applied to the live xterm, bundled Ubuntu install/start/stop controls, custom slash commands expanded in chat, permission presets and allow/deny/ask rules enforced on AI Run buttons, and a network inspector plus floating HUD.
+- **Data & assistant**: JSON backup/restore (secrets excluded), project ZIP export, Space Manager cache clearing and typed-phrase factory reset, plus a working Jarvis voice orb using Web Speech recognition and TTS.
+- Unsupported AntiGem surfaces (SSH, ADB, Android Automation, Termux:API, X11) are shown honestly as unavailable instead of pretending to work.
 
 ## Download
 

@@ -1,11 +1,12 @@
 /* Quantum Lab — offline shell */
-const CACHE = 'ql-shell-v1.3.2';
+const CACHE = 'ql-shell-v1.4.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './workspace.css',
   './vault.js',
+  './settings.js',
   './providers.js',
   './agents.js',
   './chat-ui.js',

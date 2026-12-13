@@ -117,16 +117,23 @@
   function selectAgentsForTurn(mode, userText) {
     const tagged = parseTaggedAgents(userText);
     if (tagged.length) return tagged;
+    let picked;
     switch (mode) {
-      case 'architect': return ['architect'];
-      case 'developer': return ['developer'];
-      case 'debugger': return ['debugger'];
-      case 'review': return ['tester'];
+      case 'architect': picked = ['architect']; break;
+      case 'developer': picked = ['developer']; break;
+      case 'debugger': picked = ['debugger']; break;
+      case 'review': picked = ['tester']; break;
       case 'all':
       case 'autonomous':
       default:
-        return ['architect', 'developer', 'debugger', 'tester'];
+        picked = ['architect', 'developer', 'debugger', 'tester'];
     }
+    try {
+      const enabled = window.PDLSettings?.prefs?.().agents?.enabled || {};
+      const filtered = picked.filter((id) => enabled[id] !== false);
+      if (filtered.length) return filtered;
+    } catch { /* ignore */ }
+    return picked;
   }
 
   function parseFileProposals(text) {

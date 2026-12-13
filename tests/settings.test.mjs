@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function text(relative) {
+  return readFileSync(join(root, relative), 'utf8');
+}
+
+test('settings hub is wired into the shell', () => {
+  const html = text('web/index.html');
+  assert.match(html, /src="\.\/settings\.js"/);
+  assert.match(html, /id="themeBtn" aria-label="Open settings"/);
+  assert.match(html, /data-action="settings"/);
+  assert.match(html, /data-drawer-nav="settings"/);
+  assert.match(html, /Settings &amp; Preferences/);
+
+  const settings = text('web/settings.js');
+  assert.match(settings, /window\.PDLSettings = \{/);
+  assert.match(settings, /function open\(sectionId = 'main'\)/);
+  assert.match(settings, /function gateCommand/);
+  assert.match(settings, /function expandSlash/);
+  assert.match(settings, /function contextPrompt/);
+});
+
+test('all AntiGem-style sections are registered', () => {
+  const settings = text('web/settings.js');
+  const ids = [
+    'themes', 'appearance', 'servers', 'mcp', 'github', 'adb', 'android-automation',
+    'agents', 'antigravity', 'agy-cli', 'claude', 'claude-page', 'opencode', 'opencode-page',
+    'plugins', 'slash', 'skills', 'terminal', 'commands', 'diagnostics',
+    'backups', 'data-protection', 'jarvis', 'termux', 'termux-api', 'x11', 'rea',
+    'android-dev', 'changelog', 'about'
+  ];
+  for (const id of ids) {
+    assert.match(settings, new RegExp(`id: '${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`), `section ${id} is registered`);
+  }
+  const palettes = settings.match(/palette\('[^']+', '(?:light|dark)'/g) || [];
+  assert.equal(palettes.length, 25, '25 built-in palettes');
+});
+
+test('preferences are real and persisted locally', () => {
+  const settings = text('web/settings.js');
+  assert.match(settings, /const PREFS_KEY = 'pdl\.prefs\.v1'/);
+  assert.match(settings, /localStorage\.setItem\(PREFS_KEY/);
+  assert.match(settings, /chatScale/);
+  assert.match(settings, /slashCommands/);
+  assert.match(settings, /mcpServers/);
+  assert.match(settings, /permissions: \{/);
+  assert.match(settings, /jarvis: \{/);
+});
+
+test('chat and terminal consume the preferences', () => {
+  const chat = text('web/chat.js');
+  assert.match(chat, /PDLSettings\?\.expandSlash/);
+  assert.match(chat, /PDLSettings\?\.contextPrompt/);
+  assert.match(chat, /PDLSettings\?\.gateCommand/);
+  assert.match(chat, /pdl:assistant-complete/);
+
+  const terminal = text('web/terminal.js');
+  assert.match(terminal, /applyDisplayPrefs/);
+  assert.match(terminal, /saveBackend/);
+  assert.match(terminal, /terminalTheme/);
+
+  const agents = text('web/agents.js');
+  assert.match(agents, /PDLSettings\?\.prefs\?\.\(\)\.agents/);
+});
+
+test('service worker and version stay in sync', () => {
+  const sw = text('web/sw.js');
+  assert.match(sw, /ql-shell-v1\.4\.0/);
+  assert.match(sw, /\.\/settings\.js/);
+
+  const pkg = JSON.parse(text('package.json'));
+  assert.equal(pkg.version, '1.4.0');
+  const gradle = text('android/app/build.gradle');
+  assert.match(gradle, /versionName '1\.4\.0'/);
+  assert.match(pkg.scripts.test, /settings\.test\.mjs/);
+});

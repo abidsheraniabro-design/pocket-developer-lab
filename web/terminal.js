@@ -1427,6 +1427,86 @@
 
   /* -------------------------------- mount ------------------------------ */
 
+  function displayPrefs() {
+    try { return window.PDLSettings?.prefs?.().terminal || {}; } catch { return {}; }
+  }
+
+  function terminalTheme(name) {
+    if (name === 'amber') {
+      return {
+        background: '#120c04', foreground: '#f4e3c3', cursor: '#ffb347', cursorAccent: '#120c04',
+        selectionBackground: 'rgba(255, 179, 71, 0.28)', black: '#1a1006', red: '#ff8a65',
+        green: '#ffd479', yellow: '#ffe0a3', blue: '#c9a26b', magenta: '#e6b980',
+        cyan: '#ffcf8a', white: '#f4e3c3', brightBlack: '#6b5738', brightRed: '#ffab91',
+        brightGreen: '#ffe4a3', brightYellow: '#fff0cc', brightBlue: '#d9b98a',
+        brightMagenta: '#f0cfa8', brightCyan: '#ffdca8', brightWhite: '#fff8ec'
+      };
+    }
+    if (name === 'mono') {
+      return {
+        background: '#08090b', foreground: '#e6e6e6', cursor: '#ffffff', cursorAccent: '#08090b',
+        selectionBackground: 'rgba(255, 255, 255, 0.22)', black: '#1a1a1a', red: '#d4d4d4',
+        green: '#e6e6e6', yellow: '#f0f0f0', blue: '#c8c8c8', magenta: '#dcdcdc',
+        cyan: '#ededed', white: '#f7f7f7', brightBlack: '#6b6b6b', brightRed: '#efefef',
+        brightGreen: '#f7f7f7', brightYellow: '#fafafa', brightBlue: '#e3e3e3',
+        brightMagenta: '#f0f0f0', brightCyan: '#fbfbfb', brightWhite: '#ffffff'
+      };
+    }
+    return {
+      background: '#070b10',
+      foreground: '#d8e0ea',
+      cursor: '#3ddc97',
+      cursorAccent: '#070b10',
+      selectionBackground: 'rgba(61, 220, 151, 0.32)',
+      black: '#0b1119',
+      red: '#ff7b7b',
+      green: '#3ddc97',
+      yellow: '#ffd479',
+      blue: '#7fb2ff',
+      magenta: '#c792ea',
+      cyan: '#67e8f9',
+      white: '#d8e0ea',
+      brightBlack: '#5b6777',
+      brightRed: '#ff9b9b',
+      brightGreen: '#7fe8bd',
+      brightYellow: '#ffe4a3',
+      brightBlue: '#a5c8ff',
+      brightMagenta: '#e0b0ff',
+      brightCyan: '#a5f3fc',
+      brightWhite: '#f4f8fc'
+    };
+  }
+
+  function applyDisplayPrefs(next) {
+    const prefs = next || displayPrefs();
+    const term = runtime.term;
+    if (!term) return;
+    try {
+      if (Number(prefs.fontSize) > 0) term.options.fontSize = Number(prefs.fontSize);
+      if (prefs.cursor) term.options.cursorStyle = prefs.cursor;
+      term.options.cursorBlink = prefs.blink !== false;
+      if (Number(prefs.scrollback) > 0) term.options.scrollback = Number(prefs.scrollback);
+      term.options.theme = terminalTheme(prefs.palette);
+      setTimeout(() => { try { fitNow(); } catch { /* ignore */ } }, 40);
+    } catch { /* ignore */ }
+  }
+
+  async function saveBackend(url, token) {
+    runtime.config.url = String(url || '').trim();
+    const typed = String(token || '').trim();
+    if (typed) {
+      runtime.config.token = typed;
+      try { await window.PDLVault.saveSecret(TOKEN_SECRET, typed); } catch { /* session only */ }
+    }
+    saveConfig();
+    if (runtime.started && runtime.config.url && runtime.config.token) connect();
+    return getConfig();
+  }
+
+  function getConfig() {
+    return { url: runtime.config.url, token: runtime.config.token };
+  }
+
   function initTerminal() {
     if (runtime.term) return true;
     const host = $('#xtermHost');
@@ -1438,39 +1518,18 @@
       return false;
     }
 
+    const saved = displayPrefs();
     const term = new api.Terminal({
       convertEol: true,
-      cursorBlink: true,
-      cursorStyle: 'bar',
+      cursorBlink: saved.blink !== false,
+      cursorStyle: saved.cursor || 'bar',
       fontFamily: 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace',
-      fontSize: 12.5,
+      fontSize: Number(saved.fontSize) || 12.5,
       lineHeight: 1.28,
       letterSpacing: 0.1,
-      scrollback: 4000,
+      scrollback: Number(saved.scrollback) || 4000,
       allowProposedApi: true,
-      theme: {
-        background: '#070b10',
-        foreground: '#d8e0ea',
-        cursor: '#3ddc97',
-        cursorAccent: '#070b10',
-        selectionBackground: 'rgba(61, 220, 151, 0.32)',
-        black: '#0b1119',
-        red: '#ff7b7b',
-        green: '#3ddc97',
-        yellow: '#ffd479',
-        blue: '#7fb2ff',
-        magenta: '#c792ea',
-        cyan: '#67e8f9',
-        white: '#d8e0ea',
-        brightBlack: '#5b6777',
-        brightRed: '#ff9b9b',
-        brightGreen: '#7fe8bd',
-        brightYellow: '#ffe4a3',
-        brightBlue: '#a5c8ff',
-        brightMagenta: '#e0b0ff',
-        brightCyan: '#a5f3fc',
-        brightWhite: '#f4f8fc'
-      }
+      theme: terminalTheme(saved.palette)
     });
 
     const fit = new api.FitAddon();
@@ -1616,6 +1675,9 @@
     runCommand,
     syncWorkspace: syncNativeWorkspace,
     linuxStatus: refreshNativeStatus,
+    getConfig,
+    saveBackend,
+    applyDisplayPrefs,
     setProject(projectId) {
       const next = projectId || null;
       if (runtime.native.running && next !== runtime.projectId) stopNative({ quiet: true });

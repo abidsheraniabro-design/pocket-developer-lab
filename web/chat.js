@@ -465,6 +465,7 @@
       'When sharing runnable files, use fenced blocks tagged like ```file:relative/path.ext so the app can propose changes.',
       'When a shell command should be executed on the device (for example npm install, npm run build, python3 app.py or apt install), put that command alone in a fenced ```run block. The app shows a Run button that executes it in the on-device Ubuntu terminal.',
       'Never claim you ran code, opened the internet, or deployed anything unless the user context explicitly shows it. If you are unsure, say so.',
+      window.PDLSettings?.contextPrompt?.() || '',
       contextBlock ? `\nProject context follows.\n\n${contextBlock}` : ''
     ].filter(Boolean).join('\n\n');
   }
@@ -515,7 +516,8 @@
   }
 
   async function send(rawText) {
-    const text = String(rawText || '').trim();
+    const expanded = window.PDLSettings?.expandSlash?.(rawText);
+    const text = String(expanded || '').trim();
     if (!text) return { ok: false, error: 'Type a message first.' };
     if (/^\/run\s+/i.test(text)) {
       return runChatCommand(text.replace(/^\/run\s+/i, ''));
@@ -633,6 +635,7 @@
     saveSessions();
     render();
     scrollToBottom();
+    window.dispatchEvent(new CustomEvent('pdl:assistant-complete', { detail: { text: assistant.text, error: assistant.error || '' } }));
     window.dispatchEvent(new CustomEvent('pdl:refresh-ai'));
   }
 
@@ -1053,6 +1056,8 @@
         } else if (dest === 'agents') {
           window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
           showTab('agents');
+        } else if (dest === 'settings') {
+          window.PDLSettings?.open?.();
         } else if (dest === 'ai') {
           window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
           showTab('chat');
@@ -1114,6 +1119,8 @@
         const code = block?.querySelector('pre code')?.textContent || '';
         if (!code.trim()) return;
         if (!window.PDLTerminal?.runCommand) { toast('Native Linux is unavailable'); return; }
+        const allowed = await window.PDLSettings?.gateCommand?.(code.trim());
+        if (allowed === false) { toast('Command blocked by your permission policy'); return; }
         const original = run.textContent;
         run.disabled = true;
         run.textContent = 'Running…';

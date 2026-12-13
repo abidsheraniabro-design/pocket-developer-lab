@@ -1,0 +1,393 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bgRed" cx="50%" cy="44%" r="56%">
+      <stop offset="0%" stop-color="#ff3b2f" stop-opacity="0.26"/>
+      <stop offset="38%" stop-color="#8c130b" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bgGold" cx="50%" cy="72%" r="50%">
+      <stop offset="0%" stop-color="#ffca6a" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#b06a18" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="stars" width="128" height="128" patternUnits="userSpaceOnUse">
+      <circle cx="18" cy="28" r="1.3" fill="#ffd9a0" opacity="0.5"/>
+      <circle cx="86" cy="74" r="0.9" fill="#ff8a70" opacity="0.4"/>
+      <circle cx="54" cy="112" r="0.7" fill="#ffe9c4" opacity="0.3"/>
+    </pattern>
+    <radialGradient id="starFade" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="62%" stop-color="#ffffff" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="starMask">
+      <rect width="1024" height="1024" fill="url(#starFade)"/>
+    </mask>
+
+    <linearGradient id="faceLeft" x1="0.15" y1="0.0" x2="0.85" y2="1.0">
+      <stop offset="0%" stop-color="#ffcf7a"/>
+      <stop offset="10%" stop-color="#e0973f"/>
+      <stop offset="26%" stop-color="#8a4a16"/>
+      <stop offset="46%" stop-color="#3c1509"/>
+      <stop offset="68%" stop-color="#140605"/>
+      <stop offset="100%" stop-color="#050202"/>
+    </linearGradient>
+    <linearGradient id="faceRight" x1="0.2" y1="0.0" x2="0.9" y2="1.0">
+      <stop offset="0%" stop-color="#c2601f"/>
+      <stop offset="14%" stop-color="#7a2a10"/>
+      <stop offset="34%" stop-color="#3a1009"/>
+      <stop offset="60%" stop-color="#180706"/>
+      <stop offset="100%" stop-color="#040201"/>
+    </linearGradient>
+    <linearGradient id="faceSheen" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="30%" stop-color="#ffe6b0" stop-opacity="0.10"/>
+      <stop offset="62%" stop-color="#ffb327" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="holo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff5a3c" stop-opacity="0.22"/>
+      <stop offset="24%" stop-color="#ffd479" stop-opacity="0.10"/>
+      <stop offset="48%" stop-color="#8fdcf0" stop-opacity="0.07"/>
+      <stop offset="68%" stop-color="#ff3d6e" stop-opacity="0.12"/>
+      <stop offset="86%" stop-color="#ffb327" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#ff5a3c" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="edgeGold" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#fffbe8"/>
+      <stop offset="28%" stop-color="#ffe29a"/>
+      <stop offset="60%" stop-color="#f0a63c"/>
+      <stop offset="100%" stop-color="#7e4207"/>
+    </linearGradient>
+    <linearGradient id="edgeRed" x1="0" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#ffb59c"/>
+      <stop offset="22%" stop-color="#ff5a3c"/>
+      <stop offset="62%" stop-color="#e01810"/>
+      <stop offset="100%" stop-color="#7d0803"/>
+    </linearGradient>
+    <linearGradient id="spec" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.60"/>
+      <stop offset="42%" stop-color="#ffeecc" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="chipBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4a1209"/>
+      <stop offset="42%" stop-color="#140504"/>
+      <stop offset="100%" stop-color="#320a06"/>
+    </linearGradient>
+    <radialGradient id="chipCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="14%" stop-color="#fff3c0"/>
+      <stop offset="34%" stop-color="#ffd479"/>
+      <stop offset="58%" stop-color="#ff5a3c"/>
+      <stop offset="80%" stop-color="#c01409"/>
+      <stop offset="100%" stop-color="#2a0503"/>
+    </radialGradient>
+    <radialGradient id="chipGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff5a3c" stop-opacity="0.60"/>
+      <stop offset="42%" stop-color="#ff3b2f" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ff3b2f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#fffbe6"/>
+      <stop offset="18%" stop-color="#ffe6a0"/>
+      <stop offset="42%" stop-color="#ffc44f"/>
+      <stop offset="66%" stop-color="#e0902d"/>
+      <stop offset="84%" stop-color="#9c5710"/>
+      <stop offset="100%" stop-color="#5d2c05"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="50%" cy="44%" r="74%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="66%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.88"/>
+    </radialGradient>
+    <filter id="glowRed" x="-90%" y="-90%" width="280%" height="280%">
+      <feGaussianBlur stdDeviation="15" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowGold" x="-90%" y="-90%" width="280%" height="280%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+
+    <clipPath id="pyramidClip">
+      <polygon points="512,152 212,752 512,836 812,752"/>
+    </clipPath>
+
+    <g id="ankh" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+      <ellipse cx="0" cy="-10" rx="7.5" ry="9.5"/>
+      <path d="M0 -1 V24 M-10 4 H10"/>
+    </g>
+    <g id="eye" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <path d="M-15 0 Q0 -13 15 0 Q0 11 -15 0 Z"/>
+      <circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/>
+      <path d="M-6 11 q6 5 12 0 M13 3 q6 -6 8 2"/>
+    </g>
+    <g id="scarab" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <ellipse cx="0" cy="1" rx="7.5" ry="12"/>
+      <path d="M-7 -7 L-14 -12 M7 -7 L14 -12 M-7 8 L-14 13 M7 8 L14 13 M-7 1 H-15 M7 1 H15"/>
+      <circle cx="0" cy="-13" r="3.2"/>
+    </g>
+    <g id="water" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-16 0 l6 -7 l6 7 l6 -7 l6 7 l6 -7"/>
+    </g>
+    <g id="sun" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle r="8.5"/>
+      <circle r="2.4" fill="currentColor" stroke="none"/>
+    </g>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#000000"/>
+  <ellipse cx="512" cy="470" rx="470" ry="420" fill="url(#bgRed)"/>
+  <ellipse cx="512" cy="760" rx="330" ry="120" fill="url(#bgGold)"/>
+  <rect width="1024" height="1024" fill="url(#stars)" mask="url(#starMask)"/>
+
+  <g transform="translate(0,-30)">
+  <!-- base halo / platform -->
+  <ellipse cx="512" cy="776" rx="312" ry="54" fill="#ff3b2f" opacity="0.10" filter="url(#soft)"/>
+  <ellipse cx="512" cy="774" rx="296" ry="44" fill="none" stroke="url(#edgeGold)" stroke-width="1.8" opacity="0.32"/>
+  <ellipse cx="512" cy="774" rx="264" ry="33" fill="none" stroke="#ff3b2f" stroke-width="1.2" opacity="0.28"/>
+
+  <!-- pyramid -->
+  <g>
+    <polygon points="512,152 212,752 512,836" fill="url(#faceLeft)"/>
+    <polygon points="512,152 512,836 812,752" fill="url(#faceRight)"/>
+    <polygon points="512,152 812,752 512,836" fill="#ff2a1a" opacity="0.10" style="mix-blend-mode:screen"/>
+    <g clip-path="url(#pyramidClip)">
+      <polygon points="512,152 212,752 512,836 812,752" fill="url(#holo)" style="mix-blend-mode:screen"/>
+
+      <!-- stone courses -->
+      <g stroke="#ffd479" stroke-width="1.1" opacity="0.14">
+        <line x1="465" y1="248" x2="559" y2="248"/>
+        <line x1="418" y1="344" x2="606" y2="344"/>
+        <line x1="370" y1="440" x2="654" y2="440"/>
+        <line x1="323" y1="536" x2="701" y2="536"/>
+        <line x1="276" y1="632" x2="748" y2="632"/>
+        <line x1="228" y1="728" x2="796" y2="728"/>
+        <line x1="512" y1="344" x2="676" y2="344"/>
+        <line x1="512" y1="440" x2="744" y2="440"/>
+        <line x1="512" y1="536" x2="812" y2="536"/>
+        <line x1="512" y1="632" x2="880" y2="632"/>
+      </g>
+
+      <!-- hieroglyphs -->
+      <g color="#ffd479" opacity="0.60">
+        <use href="#ankh" transform="translate(378 630) scale(1.35)"/>
+        <use href="#sun" transform="translate(452 706) scale(1.2)"/>
+        <use href="#eye" transform="translate(322 720) scale(1.15)"/>
+        <use href="#water" transform="translate(408 784) scale(1.35)"/>
+        <use href="#scarab" transform="translate(468 650) scale(1.15)"/>
+        <use href="#sun" transform="translate(608 630) scale(1.15)"/>
+        <use href="#ankh" transform="translate(676 704) scale(1.3)"/>
+        <use href="#eye" transform="translate(732 760) scale(1.05)"/>
+        <use href="#water" transform="translate(600 790) scale(1.25)"/>
+        <use href="#scarab" transform="translate(648 656) scale(1.1)"/>
+        <use href="#ankh" transform="translate(748 606) scale(0.95)"/>
+        <use href="#sun" transform="translate(352 590) scale(0.85)"/>
+      </g>
+      <g color="#ff5a3c" opacity="0.5">
+        <use href="#sun" transform="translate(346 662) scale(0.9)"/>
+        <use href="#ankh" transform="translate(714 690) scale(0.9)"/>
+        <use href="#eye" transform="translate(388 748) scale(0.85)"/>
+        <use href="#water" transform="translate(688 792) scale(0.95)"/>
+      </g>
+
+      <!-- circuit traces -->
+      <g fill="none" stroke="#ffd479" stroke-width="1.9" opacity="0.72" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M512 562 H424 V470 H372 V396"/>
+        <path d="M512 562 H600 V482 H664 V412"/>
+        <path d="M512 562 V662 H452 V726"/>
+        <path d="M512 562 V646 H590 V708"/>
+        <path d="M512 562 L420 614 L344 568 L286 612"/>
+        <path d="M512 562 L610 624 L698 580 L744 622"/>
+        <path d="M512 562 L478 502 L410 494"/>
+        <path d="M512 562 L552 508 L626 500"/>
+        <path d="M512 562 L512 470 L560 424 L604 424"/>
+      </g>
+      <g fill="#ffd479" opacity="0.85">
+        <circle cx="372" cy="396" r="3.6"/>
+        <circle cx="664" cy="412" r="3.6"/>
+        <circle cx="452" cy="726" r="3.6"/>
+        <circle cx="590" cy="708" r="3.6"/>
+        <circle cx="286" cy="612" r="3.6"/>
+        <circle cx="744" cy="622" r="3.6"/>
+        <circle cx="410" cy="494" r="3.6"/>
+        <circle cx="626" cy="500" r="3.6"/>
+        <circle cx="604" cy="424" r="3.6"/>
+      </g>
+      <g fill="none" stroke="#ff5a3c" stroke-width="1.5" opacity="0.55" stroke-linejoin="round">
+        <path d="M512 562 H468 V436 H438"/>
+        <path d="M512 562 H560 V446 H606"/>
+        <path d="M512 562 V624 H482 V694"/>
+        <path d="M512 562 V634 H548 V702"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- glossy highlights -->
+  <g clip-path="url(#pyramidClip)">
+    <polygon points="512,152 212,752 292,752 548,200" fill="url(#spec)" opacity="0.5"/>
+    <polygon points="458,232 330,672 386,684 510,246" fill="#fff4d0" opacity="0.10" filter="url(#soft)"/>
+    <polygon points="512,152 812,752 752,732 560,228" fill="#ff3b2f" opacity="0.14" filter="url(#soft)"/>
+    <polygon points="512,152 512,836 552,752 552,246" fill="#ffb327" opacity="0.12"/>
+    <path d="M240 700 L470 210 L498 210 L286 736 Z" fill="#ffffff" opacity="0.05"/>
+    <path d="M560 220 L760 700 L740 726 L540 254 Z" fill="#7fe6ff" opacity="0.045"/>
+  </g>
+
+  <!-- neon edges -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="512,152 212,752" stroke="#ff3b2f" stroke-width="16" opacity="0.30" filter="url(#glowRed)"/>
+    <polyline points="512,152 812,752" stroke="#ff3b2f" stroke-width="16" opacity="0.26" filter="url(#glowRed)"/>
+    <polyline points="212,752 512,836 812,752" stroke="#ff3b2f" stroke-width="14" opacity="0.32" filter="url(#glowRed)"/>
+    <polyline points="512,152 512,836" stroke="#ffb327" stroke-width="10" opacity="0.22" filter="url(#glowGold)"/>
+
+    <polyline points="512,152 212,752" stroke="url(#edgeGold)" stroke-width="3.6"/>
+    <polyline points="512,152 812,752" stroke="url(#edgeRed)" stroke-width="3.6"/>
+    <polyline points="212,752 512,836 812,752" stroke="url(#edgeRed)" stroke-width="3.4"/>
+    <polyline points="512,152 512,836" stroke="#ffd479" stroke-width="2.2" opacity="0.9"/>
+    <path d="M512 152 L512 836" stroke="#fff8dc" stroke-width="0.9" opacity="0.38"/>
+    <path d="M516 200 L516 780" stroke="#ff5a3c" stroke-width="1.3" opacity="0.5"/>
+    <polyline points="512,152 212,752" stroke="#fff3c4" stroke-width="1" opacity="0.55"/>
+  </g>
+
+  <!-- apex glint -->
+  <g filter="url(#glowGold)">
+    <circle cx="512" cy="152" r="9" fill="#fff8dc"/>
+    <path d="M512 118 L519 145 L546 152 L519 159 L512 186 L505 159 L478 152 L505 145 Z" fill="#ffd479" opacity="0.9"/>
+  </g>
+
+  <!-- quantum chip -->
+  <g>
+    <circle cx="512" cy="562" r="190" fill="url(#chipGlow)"/>
+    <g opacity="0.4" stroke="#ff5a3c" stroke-width="1.3">
+      <line x1="512" y1="562" x2="512" y2="344"/>
+      <line x1="512" y1="562" x2="512" y2="780"/>
+      <line x1="512" y1="562" x2="294" y2="562"/>
+      <line x1="512" y1="562" x2="730" y2="562"/>
+      <line x1="512" y1="562" x2="374" y2="424"/>
+      <line x1="512" y1="562" x2="650" y2="424"/>
+      <line x1="512" y1="562" x2="374" y2="700"/>
+      <line x1="512" y1="562" x2="650" y2="700"/>
+    </g>
+
+    <!-- pins -->
+    <g stroke="#ffd479" stroke-width="4.4" opacity="0.95" stroke-linecap="round">
+      <line x1="608" y1="562" x2="658" y2="562"/>
+      <line x1="560" y1="646" x2="588" y2="694"/>
+      <line x1="464" y1="646" x2="436" y2="694"/>
+      <line x1="416" y1="562" x2="366" y2="562"/>
+      <line x1="464" y1="478" x2="436" y2="430"/>
+      <line x1="560" y1="478" x2="588" y2="430"/>
+      <line x1="608" y1="562" x2="670" y2="562" stroke-width="2" opacity="0.6"/>
+      <line x1="416" y1="562" x2="354" y2="562" stroke-width="2" opacity="0.6"/>
+    </g>
+    <g fill="#fff3c4" opacity="0.95">
+      <circle cx="658" cy="562" r="3.8"/>
+      <circle cx="588" cy="694" r="3.8"/>
+      <circle cx="436" cy="694" r="3.8"/>
+      <circle cx="366" cy="562" r="3.8"/>
+      <circle cx="436" cy="430" r="3.8"/>
+      <circle cx="588" cy="430" r="3.8"/>
+    </g>
+
+    <!-- hex frame -->
+    <polygon points="612,562 564,646 460,646 412,562 460,478 564,478" fill="#0a0302" stroke="#ffd479" stroke-width="6.5" opacity="0.98"/>
+    <polygon points="612,562 564,646 460,646 412,562 460,478 564,478" fill="none" stroke="#fff8dc" stroke-width="1.5" opacity="0.85"/>
+    <polygon points="612,562 564,646 460,646 412,562 460,478 564,478" fill="none" stroke="#ff3b2f" stroke-width="10" opacity="0.35" filter="url(#glowRed)"/>
+    <polygon points="590,562 551,632 473,632 434,562 473,492 551,492" fill="url(#chipBody)" stroke="#ff5a3c" stroke-width="2.8"/>
+    <polygon points="590,562 551,632 473,632 434,562 473,492 551,492" fill="none" stroke="#ffd479" stroke-width="1.1" opacity="0.8"/>
+
+    <!-- chip traces and core -->
+    <g fill="none" stroke="#ffd479" stroke-width="1.4" opacity="0.85">
+      <polyline points="473,562 496,562 496,532 512,520"/>
+      <polyline points="551,562 528,562 528,592 512,604"/>
+      <polyline points="512,492 512,522"/>
+      <polyline points="512,602 512,632"/>
+      <polyline points="473,562 458,548"/>
+      <polyline points="551,562 566,576"/>
+    </g>
+    <g fill="#fff3c4" opacity="0.9">
+      <circle cx="496" cy="532" r="2.2"/>
+      <circle cx="528" cy="592" r="2.2"/>
+    </g>
+    <circle cx="512" cy="562" r="52" fill="url(#chipCore)" stroke="#ffe6a8" stroke-width="2.2"/>
+    <circle cx="512" cy="562" r="44" fill="none" stroke="#ffd479" stroke-width="1.1" opacity="0.55"/>
+    <circle cx="512" cy="562" r="37" fill="none" stroke="#ff3b2f" stroke-width="2.2" opacity="0.85"/>
+    <circle cx="512" cy="562" r="18" fill="#fff8dc" opacity="0.92" filter="url(#glowGold)"/>
+    <circle cx="512" cy="562" r="11" fill="#ff5a3c"/>
+    <circle cx="512" cy="562" r="4.6" fill="#ffffff"/>
+    <g stroke="#fff3c4" stroke-width="1" opacity="0.9">
+      <line x1="512" y1="522" x2="512" y2="602"/>
+      <line x1="472" y1="562" x2="552" y2="562"/>
+    </g>
+  </g>
+
+  <!-- orbits -->
+  <g style="mix-blend-mode:screen">
+    <g transform="rotate(-18 512 562)">
+      <ellipse cx="512" cy="562" rx="238" ry="80" fill="none" stroke="#ff5a3c" stroke-width="2.4" opacity="0.85" filter="url(#glowRed)"/>
+      <ellipse cx="512" cy="562" rx="238" ry="80" fill="none" stroke="#ffb327" stroke-width="1.1" opacity="0.75"/>
+      <ellipse cx="512" cy="562" rx="238" ry="80" fill="none" stroke="#ffe6a8" stroke-width="3" opacity="0.9" stroke-dasharray="66 330" stroke-dashoffset="10"/>
+      <g fill="#ff5a3c">
+        <circle cx="750" cy="562" r="13" opacity="0.18"/>
+        <circle cx="750" cy="562" r="7.5" opacity="0.42"/>
+        <circle cx="750" cy="562" r="3.6" fill="#ffe6d0"/>
+        <circle cx="718" cy="570" r="4.2" opacity="0.35"/>
+        <circle cx="692" cy="576" r="2.8" opacity="0.22"/>
+        <circle cx="274" cy="562" r="11" opacity="0.16"/>
+        <circle cx="274" cy="562" r="6.4" opacity="0.38"/>
+        <circle cx="274" cy="562" r="3" fill="#ffe6d0"/>
+      </g>
+    </g>
+    <g transform="rotate(32 512 562)">
+      <ellipse cx="512" cy="562" rx="192" ry="63" fill="none" stroke="#ffd479" stroke-width="1.8" opacity="0.6"/>
+      <ellipse cx="512" cy="562" rx="192" ry="63" fill="none" stroke="#ff5a3c" stroke-width="2.4" opacity="0.85" stroke-dasharray="42 250" stroke-dashoffset="120"/>
+      <g>
+        <circle cx="512" cy="625" r="11" fill="#ff5a3c" opacity="0.18"/>
+        <circle cx="512" cy="625" r="6" fill="#ff5a3c" opacity="0.45"/>
+        <circle cx="512" cy="625" r="3" fill="#ffe6d0"/>
+        <circle cx="532" cy="621" r="2.4" fill="#ff5a3c" opacity="0.28"/>
+      </g>
+    </g>
+    <g transform="rotate(-58 512 562)">
+      <ellipse cx="512" cy="562" rx="156" ry="47" fill="none" stroke="#ff3b2f" stroke-width="1.6" opacity="0.55"/>
+      <ellipse cx="512" cy="562" rx="156" ry="47" fill="none" stroke="#ffd479" stroke-width="1.9" opacity="0.65" stroke-dasharray="30 200" stroke-dashoffset="60"/>
+      <g>
+        <circle cx="668" cy="562" r="8.5" fill="#ff5a3c" opacity="0.16"/>
+        <circle cx="668" cy="562" r="4.6" fill="#ff5a3c" opacity="0.4"/>
+        <circle cx="668" cy="562" r="2.4" fill="#ffe6d0"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- QL brand mark -->
+  <g>
+    <ellipse cx="512" cy="905" rx="250" ry="86" fill="#ff3b2f" opacity="0.10" filter="url(#soft)"/>
+    <text x="512" y="956" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="136" letter-spacing="10" fill="#140402" stroke="#0d0301" stroke-width="10" stroke-linejoin="round">QL</text>
+    <text x="512" y="952" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="136" letter-spacing="10" fill="#ff3b2f" opacity="0.5" filter="url(#glowRed)">QL</text>
+    <text x="512" y="948" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="136" letter-spacing="10" fill="url(#goldText)" stroke="#5d2c05" stroke-width="2">QL</text>
+    <text x="512" y="943" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="136" letter-spacing="10" fill="#fffbe6" opacity="0.18">QL</text>
+  </g>
+  <g fill="none" stroke="url(#edgeGold)" stroke-width="1.8" opacity="0.5" stroke-linecap="round">
+    <path d="M252 902 H356"/>
+    <path d="M668 902 H772"/>
+  </g>
+  <g fill="#ffd479" opacity="0.75">
+    <path d="M252 902 l10 -7 l10 7 l-10 7 Z"/>
+    <path d="M772 902 l-10 -7 l-10 7 l10 7 Z"/>
+  </g>
+
+  </g>
+
+  <!-- cinematic vignette -->
+  <rect width="1024" height="1024" fill="url(#vignette)"/>
+</svg>

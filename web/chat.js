@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Antigem-style AI chat: streaming, sessions, markdown, model picker */
+/* Quantum Lab — Antigem-style AI chat: streaming, sessions, markdown, model picker, drawer */
 (() => {
   'use strict';
 
@@ -256,6 +256,37 @@
     renderComposer();
     updateModelPill();
     renderContextChip();
+    renderQuickSetup();
+    renderDrawer();
+    syncChatModeClass();
+  }
+
+  function isChatPaneVisible() {
+    const aiView = $('#view-ai');
+    const chatPane = $('#aiPaneChat');
+    return !!(aiView && aiView.classList.contains('is-active') && chatPane && !chatPane.hidden);
+  }
+
+  function syncChatModeClass() {
+    document.body.classList.toggle('is-chat-mode', isChatPaneVisible());
+  }
+
+  async function renderQuickSetup() {
+    const box = $('#aiQuickSetup');
+    if (!box) return;
+    const gmail = window.PDLGmail?.getAccount?.() || { connected: false };
+    const connected = await window.PDLProviders.getConnectedProviders();
+    const pills = [];
+    if (!gmail.connected) {
+      pills.push(`<button type="button" class="ql-setup-btn amber" id="quickGmailBtn"><svg class="ico"><use href="#i-mail"/></svg> Connect Gmail (1-tap)</button>`);
+    }
+    if (!connected.length) {
+      pills.push(`<button type="button" class="ql-setup-btn" id="quickProviderBtn"><svg class="ico"><use href="#i-key"/></svg> Connect Free AI</button>`);
+    }
+    box.hidden = pills.length === 0;
+    box.innerHTML = pills.join('');
+    $('#quickGmailBtn')?.addEventListener('click', () => window.PDLGmail?.connect?.());
+    $('#quickProviderBtn')?.addEventListener('click', openModelPicker);
   }
 
   function renderThread() {
@@ -343,7 +374,7 @@
       btn.innerHTML = `<svg class="ico"><use href="#i-${runtime.busy ? 'stop' : 'play'}"/></svg>`;
     }
     if (input) {
-      input.placeholder = runtime.busy ? 'Generating… tap stop to interrupt' : 'Message Pocket AI…';
+      input.placeholder = runtime.busy ? 'Generating… tap stop to interrupt' : 'Message Quantum AI…';
     }
     $('#aiChatWrap')?.classList.toggle('is-busy', runtime.busy);
   }
@@ -427,7 +458,7 @@
 
   function systemPrompt(contextBlock) {
     return [
-      'You are Pocket AI, the assistant inside Pocket Developer Lab — a free, offline-first Android development environment.',
+      'You are Quantum AI, the assistant inside Quantum Lab — a free, offline-first Android development environment.',
       'Answer in GitHub-flavored Markdown. Use fenced code blocks with language tags. Be direct, correct, and useful.',
       'When sharing runnable files, use fenced blocks tagged like ```file:relative/path.ext so the app can propose changes.',
       'When a shell command should be executed on the device (for example npm install, npm run build, python3 app.py or apt install), put that command alone in a fenced ```run block. The app shows a Run button that executes it in the on-device Ubuntu terminal.',
@@ -818,6 +849,56 @@
     };
   }
 
+  function renderDrawer() {
+    const list = $('#drawerChatList');
+    if (list) {
+      if (!runtime.sessions.length) {
+        list.innerHTML = '<div class="drawer-empty">No past chats yet.</div>';
+      } else {
+        list.innerHTML = runtime.sessions.map((session) => `
+          <div class="session-row${session.id === runtime.activeId ? ' is-active' : ''}" data-session="${esc(session.id)}">
+            <button type="button" class="session-open" data-open-session="${esc(session.id)}">
+              <strong>${esc(session.title || 'New chat')}</strong>
+              <small>${relTime(session.updatedAt)} · ${(session.messages || []).length} msgs</small>
+            </button>
+            <span class="session-actions">
+              <button type="button" class="icon-btn sm" title="Rename" data-rename-session="${esc(session.id)}"><svg class="ico"><use href="#i-edit"/></svg></button>
+              <button type="button" class="icon-btn sm" title="Delete" data-delete-session="${esc(session.id)}"><svg class="ico"><use href="#i-trash"/></svg></button>
+            </span>
+          </div>`).join('');
+      }
+    }
+
+    const gmail = window.PDLGmail?.getAccount?.() || { connected: false };
+    const gmailBtn = $('#drawerGmailBtn');
+    const gmailTitle = $('#drawerGmailTitle');
+    const gmailSub = $('#drawerGmailSub');
+    if (gmailBtn) gmailBtn.classList.toggle('is-connected', !!gmail.connected);
+    if (gmailTitle) gmailTitle.textContent = gmail.connected ? (gmail.name || gmail.email) : 'Connect Gmail';
+    if (gmailSub) gmailSub.textContent = gmail.connected ? gmail.email : '1-tap Google account sync';
+
+    const activeView = document.querySelector('.view.is-active')?.dataset?.view || 'ai';
+    const isAgents = activeView === 'ai' && !$('#aiPaneAgents')?.hidden;
+    document.querySelectorAll('[data-drawer-nav]').forEach((btn) => {
+      const target = btn.dataset.drawerNav;
+      const on = (target === 'agents' && isAgents) || (target === 'ai' && activeView === 'ai' && !isAgents) || (target !== 'ai' && target !== 'agents' && activeView === target);
+      btn.classList.toggle('is-active', on);
+    });
+  }
+
+  function openDrawer() {
+    renderDrawer();
+    const wrap = $('#chatDrawerWrap');
+    if (!wrap) return;
+    wrap.hidden = false;
+  }
+
+  function closeDrawer() {
+    const wrap = $('#chatDrawerWrap');
+    if (!wrap || wrap.hidden) return;
+    wrap.hidden = true;
+  }
+
   async function openProjectPicker() {
     const projects = window.PDLVault.loadProjects();
     const rows = projects.map((project) => `
@@ -917,7 +998,92 @@
     });
     $('#aiCtxBtn')?.addEventListener('click', openProjectPicker);
     $('#aiSessionsBtn')?.addEventListener('click', openSessions);
-    $('#aiNewChat')?.addEventListener('click', () => newSession());
+    $('#aiNewChat')?.addEventListener('click', () => {
+      showTab('chat');
+      newSession();
+    });
+    $('#topNewChatBtn')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+      showTab('chat');
+      newSession();
+    });
+    $('#menuDrawerBtn')?.addEventListener('click', openDrawer);
+    $('#drawerNewChatBtn')?.addEventListener('click', () => {
+      closeDrawer();
+      window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+      showTab('chat');
+      newSession();
+    });
+    $('#drawerClearChatsBtn')?.addEventListener('click', () => {
+      window.PDLShell?.confirmSheet({
+        title: 'Delete all chats?',
+        message: 'Every stored conversation on this device will be removed.',
+        confirmLabel: 'Delete all',
+        danger: true
+      }, () => {
+        runtime.sessions = [];
+        runtime.activeId = null;
+        newSession(true);
+        toast('All chats deleted');
+      });
+    });
+    $('#drawerGmailBtn')?.addEventListener('click', () => {
+      closeDrawer();
+      const acc = window.PDLGmail?.getAccount?.();
+      if (acc && acc.connected) window.PDLGmail.openSheet();
+      else window.PDLGmail?.connect?.();
+    });
+    $('#chatDrawerWrap')?.addEventListener('click', (event) => {
+      if (event.target.closest('[data-close-drawer]')) { closeDrawer(); return; }
+      const navItem = event.target.closest('[data-drawer-nav]');
+      if (navItem) {
+        const dest = navItem.dataset.drawerNav;
+        closeDrawer();
+        if (dest === 'agents') {
+          window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+          showTab('agents');
+        } else if (dest === 'ai') {
+          window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+          showTab('chat');
+        } else {
+          window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: dest } }));
+        }
+        return;
+      }
+      const open = event.target.closest('[data-open-session]');
+      if (open) {
+        setActive(open.dataset.openSession);
+        closeDrawer();
+        window.dispatchEvent(new CustomEvent('pdl:navigate', { detail: { view: 'ai' } }));
+        showTab('chat');
+        render();
+        $('#aiChatInput')?.focus();
+        return;
+      }
+      const rename = event.target.closest('[data-rename-session]');
+      if (rename) {
+        const session = runtime.sessions.find((s) => s.id === rename.dataset.renameSession);
+        if (session) openRenameSheet(session);
+        return;
+      }
+      const del = event.target.closest('[data-delete-session]');
+      if (del) {
+        const id = del.dataset.deleteSession;
+        const session = runtime.sessions.find((s) => s.id === id);
+        window.PDLShell?.confirmSheet({
+          title: 'Delete chat?',
+          message: `“${session?.title || 'New chat'}” will be removed from this device.`,
+          confirmLabel: 'Delete',
+          danger: true
+        }, () => {
+          deleteSession(id);
+          toast('Chat deleted');
+        });
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeDrawer();
+    });
 
     $('#aiChatLog')?.addEventListener('click', async (event) => {
       const copy = event.target.closest('[data-copy-msg]');
@@ -981,6 +1147,8 @@
     document.querySelectorAll('[data-ai-tab]').forEach((tab) => {
       tab.classList.toggle('is-active', (tab.dataset.aiTab === 'agents') === !isChat);
     });
+    syncChatModeClass();
+    renderDrawer();
     if (isChat) render();
     else window.dispatchEvent(new CustomEvent('pdl:refresh-ai'));
   }
@@ -993,6 +1161,10 @@
   window.PDLChat = {
     mount,
     render,
+    showTab,
+    openDrawer,
+    closeDrawer,
+    syncChatModeClass,
     newChat: () => newSession(),
     setProject,
     send,

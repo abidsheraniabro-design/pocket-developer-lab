@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#070b10" />
-  <meta name="description" content="Pocket Developer Lab — an AI-powered development environment in your pocket." />
-  <title>Pocket Developer Lab</title>
+  <meta name="description" content="Quantum Lab — an AI-powered development environment in your pocket." />
+  <title>Quantum Lab</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -50,24 +50,34 @@
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-1-2.6c3.3-.4 6.7-1.6 6.7-7.3a5.7 5.7 0 0 0-1.5-3.9 5.2 5.2 0 0 0-.1-4S15.9.1 12.7 1.7a13.6 13.6 0 0 0-7.4 0C2.1.1 1.9 1.2 1.9 1.2a5.2 5.2 0 0 0-.1 4A5.7 5.7 0 0 0 .3 9.1c0 5.6 3.4 6.9 6.7 7.3a3.4 3.4 0 0 0-1 2.6V21"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
   </svg>
 
   <div class="bg-glow" aria-hidden="true"></div>
 
   <div class="app">
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true"><span>&lt;/&gt;</span></div>
-        <div class="brand-text">
-          <p class="brand-name">Pocket Developer Lab</p>
-          <p class="brand-sub" id="brandSub">local-first AI dev lab</p>
+      <div class="topbar-left">
+        <button class="icon-btn" id="menuDrawerBtn" aria-label="Open menu and chat history" title="Menu &amp; chat history">
+          <svg class="ico"><use href="#i-menu"/></svg>
+        </button>
+        <div class="brand" data-nav="ai" style="cursor:pointer">
+          <div class="brand-mark" aria-hidden="true"><img src="./icons/icon-192.png" alt="" class="brand-logo" /></div>
+          <div class="brand-text">
+            <p class="brand-name">Quantum Lab</p>
+            <p class="brand-sub" id="brandSub">Quantum AI · Local Lab</p>
+          </div>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
+        <button class="icon-btn" id="topNewChatBtn" aria-label="New chat" title="New chat">
+          <svg class="ico"><use href="#i-plus"/></svg>
+        </button>
         <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle light/dark theme">
           <svg class="ico"><use href="#i-settings"/></svg>
         </button>
-        <button class="icon-btn" id="refreshBtn" aria-label="Refresh build status" title="Refresh build status">
+        <button class="icon-btn" id="refreshBtn" aria-label="Refresh build status" title="Refresh build status" hidden>
           <svg class="ico"><use href="#i-refresh"/></svg>
         </button>
       </div>
@@ -75,9 +85,9 @@
 
     <main id="main">
       <!-- HOME -->
-      <section class="view is-active" id="view-home" data-view="home">
+      <section class="view" id="view-home" data-view="home">
         <div class="hero">
-          <p class="eyebrow">Pocket Lab v1.3.0</p>
+          <p class="eyebrow">Quantum Lab v1.3.0</p>
           <h1>Build software from your pocket.</h1>
           <p class="lede">Four collaborating AI agents, CodeMirror IDE, GitHub sync, Project Doctor, API &amp; SQL studios, site deployment, and real Gradle Android APK builds.</p>
         </div>
@@ -161,29 +171,16 @@
       </section>
 
       <!-- AI LAB -->
-      <section class="view" id="view-ai" data-view="ai">
-        <div class="page-head">
-          <div>
-            <p class="eyebrow">Free · BYOK · streaming</p>
-            <h1>AI Chat</h1>
+      <section class="view is-active" id="view-ai" data-view="ai">
+        <div class="ai-top-controls">
+          <div class="seg ai-seg-compact" id="aiTabs" role="tablist" aria-label="AI mode">
+            <button class="seg-btn is-active" data-ai-tab="chat" role="tab">Chat</button>
+            <button class="seg-btn" data-ai-tab="agents" role="tab">Agent team</button>
           </div>
-          <div class="head-actions">
-            <button class="icon-btn" id="aiSessionsBtn" title="Chat history" aria-label="Chat history">
-              <svg class="ico"><use href="#i-clock"/></svg>
-            </button>
-            <button class="icon-btn" id="aiNewChat" title="New chat" aria-label="New chat">
-              <svg class="ico"><use href="#i-plus"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="seg" id="aiTabs" role="tablist" aria-label="AI mode">
-          <button class="seg-btn is-active" data-ai-tab="chat" role="tab">Chat</button>
-          <button class="seg-btn" data-ai-tab="agents" role="tab">Agent team</button>
         </div>
 
         <!-- Antigem-style assistant chat -->
-        <div id="aiPaneChat">
+        <div id="aiPaneChat" class="ai-pane-chat">
           <div class="ai-modelbar">
             <button class="model-pill" id="aiModelPill">
               <span class="dot warn"></span><span class="model-pill-text">Choose model</span>
@@ -199,9 +196,10 @@
           <div class="ai-chat-scroll" id="aiChatScroll">
             <div class="ai-chat-log" id="aiChatLog"></div>
             <div class="ai-empty" id="aiEmpty">
-              <div class="ai-empty-icon"><svg class="ico"><use href="#i-agents"/></svg></div>
-              <h3>What are we building?</h3>
-              <p class="muted">Pick any free provider, chat with live streaming, Markdown, reasoning and code copy. Keys never leave this device.</p>
+              <div class="ai-empty-icon ql-empty-icon"><img src="./icons/icon-192.png" alt="Quantum Lab" /></div>
+              <h3>Quantum Lab AI</h3>
+              <p class="muted">Ask anything, write code, or run commands. Keys stay encrypted on this device.</p>
+              <div class="ai-quick-setup" id="aiQuickSetup"></div>
               <div class="ai-suggest">
                 <button type="button" class="suggest-chip" data-suggest="Build a PWA todo app with offline storage">Build an offline todo app</button>
                 <button type="button" class="suggest-chip" data-suggest="Explain this error and fix it: ">Explain an error</button>
@@ -211,13 +209,14 @@
             </div>
           </div>
 
-          <div class="composer ai-composer" id="aiChatWrap">
-            <textarea id="aiChatInput" rows="1" placeholder="Message Pocket AI…"></textarea>
-            <button class="send-btn" id="aiChatSend" aria-label="Send message">
-              <svg class="ico"><use href="#i-play"/></svg>
-            </button>
+          <div class="ai-composer-dock" id="aiComposerDock">
+            <div class="composer ai-composer" id="aiChatWrap">
+              <textarea id="aiChatInput" rows="1" placeholder="Message Quantum AI…"></textarea>
+              <button class="send-btn" id="aiChatSend" aria-label="Send message">
+                <svg class="ico"><use href="#i-play"/></svg>
+              </button>
+            </div>
           </div>
-          <p class="fine ai-chat-hint">Enter sends · Shift+Enter adds a line · the square button stops a live stream</p>
         </div>
 
         <!-- Four-agent collaboration -->
@@ -341,10 +340,10 @@
         </div>
 
         <section class="card profile-card" id="profileCard">
-          <div class="avatar" id="profileAvatar">PD</div>
+          <div class="avatar" id="profileAvatar">QL</div>
           <div style="min-width:0;flex:1">
             <h2 id="profileName">Local developer</h2>
-            <p class="muted" id="profileSub">Offline vault · connect GitHub to sync</p>
+            <p class="muted" id="profileSub">Offline vault · connect Gmail or GitHub</p>
           </div>
           <span class="plan-pill">Free</span>
         </section>
@@ -362,6 +361,11 @@
           <div class="card-head">
             <h2>Connections &amp; Security</h2>
           </div>
+          <button class="row" data-action="gmail-connect">
+            <span class="row-icon"><svg class="ico"><use href="#i-mail"/></svg></span>
+            <span class="row-text"><strong id="gmailTitle">Gmail Account</strong><small id="gmailLine">Not connected · 1-tap connect</small></span>
+            <svg class="ico chev"><use href="#i-chevron"/></svg>
+          </button>
           <button class="row" data-action="github-studio">
             <span class="row-icon"><svg class="ico"><use href="#i-github"/></svg></span>
             <span class="row-text"><strong>GitHub Account</strong><small id="githubLine">Not connected · tap to sign in with token</small></span>
@@ -403,19 +407,19 @@
           </button>
         </section>
 
-        <p class="fine center">Pocket Developer Lab · built for Android, hosted for free.</p>
+        <p class="fine center">Quantum Lab · built for Android, hosted for free.</p>
       </section>
     </main>
 
     <nav class="tabbar" aria-label="Primary">
-      <button class="tab is-active" data-nav="home">
+      <button class="tab" data-nav="home">
         <svg class="ico"><use href="#i-home"/></svg><span>Home</span>
       </button>
       <button class="tab" data-nav="projects">
         <svg class="ico"><use href="#i-folder"/></svg><span>Projects</span>
       </button>
-      <button class="tab" data-nav="ai">
-        <svg class="ico"><use href="#i-agents"/></svg><span>AI Lab</span>
+      <button class="tab is-active" data-nav="ai">
+        <svg class="ico"><use href="#i-agents"/></svg><span>AI Chat</span>
       </button>
       <button class="tab" data-nav="tools">
         <svg class="ico"><use href="#i-tools"/></svg><span>Tools</span>
@@ -427,6 +431,58 @@
         <svg class="ico"><use href="#i-user"/></svg><span>Profile</span>
       </button>
     </nav>
+  </div>
+
+  <div class="drawer-wrap" id="chatDrawerWrap" hidden>
+    <div class="drawer-backdrop" data-close-drawer></div>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-label="Menu and chat history">
+      <div class="drawer-head">
+        <div class="brand">
+          <div class="brand-mark"><img src="./icons/icon-192.png" alt="" class="brand-logo" /></div>
+          <div class="brand-text">
+            <p class="brand-name">Quantum Lab</p>
+            <p class="brand-sub">AI Workspace</p>
+          </div>
+        </div>
+        <button class="icon-btn sm" data-close-drawer aria-label="Close menu">
+          <svg class="ico"><use href="#i-x"/></svg>
+        </button>
+      </div>
+
+      <button type="button" class="btn primary full drawer-new-btn" id="drawerNewChatBtn">
+        <svg class="ico"><use href="#i-plus"/></svg> New chat
+      </button>
+
+      <div class="drawer-section-head">
+        <span>Chat History</span>
+        <button type="button" class="text-btn sm" id="drawerClearChatsBtn">Clear all</button>
+      </div>
+      <div class="drawer-history" id="drawerChatList"></div>
+
+      <div class="drawer-section-head">
+        <span>Quantum Lab</span>
+      </div>
+      <nav class="drawer-nav" aria-label="App sections">
+        <button type="button" class="drawer-nav-item" data-drawer-nav="ai"><svg class="ico"><use href="#i-agents"/></svg><span>AI Chat</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="agents"><svg class="ico"><use href="#i-layers"/></svg><span>Agent Team</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="projects"><svg class="ico"><use href="#i-folder"/></svg><span>Projects</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="tools"><svg class="ico"><use href="#i-tools"/></svg><span>Tools &amp; Studios</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="terminal"><svg class="ico"><use href="#i-terminal"/></svg><span>Terminal (Ubuntu)</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="home"><svg class="ico"><use href="#i-home"/></svg><span>Overview &amp; APK</span></button>
+        <button type="button" class="drawer-nav-item" data-drawer-nav="profile"><svg class="ico"><use href="#i-user"/></svg><span>Profile &amp; Keys</span></button>
+      </nav>
+
+      <div class="drawer-foot">
+        <button type="button" class="drawer-gmail" id="drawerGmailBtn">
+          <span class="drawer-gmail-ico"><svg class="ico"><use href="#i-mail"/></svg></span>
+          <span class="drawer-gmail-text">
+            <strong id="drawerGmailTitle">Connect Gmail</strong>
+            <small id="drawerGmailSub">1-tap Google account sync</small>
+          </span>
+          <svg class="ico chev"><use href="#i-chevron"/></svg>
+        </button>
+      </div>
+    </aside>
   </div>
 
   <div id="workspaceRoot"></div>
@@ -461,6 +517,7 @@
   <script src="./devtools.js"></script>
   <script src="./marketplace.js"></script>
   <script src="./ui-studios.js"></script>
+  <script src="./gmail.js"></script>
   <script src="./app.js"></script>
   <script src="./workspace.js"></script>
 </body>

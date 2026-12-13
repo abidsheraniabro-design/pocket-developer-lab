@@ -1,4 +1,4 @@
-/* Pocket Developer Lab — Main Application Shell */
+/* Quantum Lab — Main Application Shell */
 (() => {
   'use strict';
 
@@ -30,7 +30,7 @@
   const esc = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const state = {
-    view: 'home',
+    view: 'ai',
     mode: 'all',
     filter: '',
     aiProjectId: null,
@@ -105,6 +105,9 @@
     if (name === 'ai') renderAiLab();
     if (name === 'terminal') window.PDLTerminal?.open();
     if (name === 'profile') renderProfile();
+    const refBtn = $('#refreshBtn');
+    if (refBtn) refBtn.hidden = (name !== 'home');
+    window.PDLChat?.syncChatModeClass?.();
   }
 
   /* ---------------- build status ---------------- */
@@ -457,20 +460,31 @@
     }).join('');
 
     const ghUser = window.PDLGitHub.getCachedUser();
+    const gmail = window.PDLGmail?.getAccount?.() || { connected: false };
     const ghLine = $('#githubLine');
+    const gmailTitle = $('#gmailTitle');
+    const gmailLine = $('#gmailLine');
     const pName = $('#profileName');
     const pSub = $('#profileSub');
     const pAv = $('#profileAvatar');
+    if (gmailTitle) gmailTitle.textContent = gmail.connected ? (gmail.name || 'Gmail Connected') : 'Gmail Account';
+    if (gmailLine) gmailLine.textContent = gmail.connected ? `${gmail.email} · tap to manage` : 'Not connected · 1-tap connect';
+
     if (ghUser) {
       if (ghLine) ghLine.textContent = `Connected as @${ghUser.login}`;
       if (pName) pName.textContent = ghUser.name || ghUser.login;
-      if (pSub) pSub.textContent = `@${ghUser.login} · GitHub synced`;
+      if (pSub) pSub.textContent = `@${ghUser.login}${gmail.connected ? ` · ${gmail.email}` : ' · GitHub synced'}`;
       if (pAv) pAv.textContent = (ghUser.login || 'GH').slice(0, 2).toUpperCase();
+    } else if (gmail.connected) {
+      if (ghLine) ghLine.textContent = 'Not connected · tap to sign in with token';
+      if (pName) pName.textContent = gmail.name || 'Google User';
+      if (pSub) pSub.textContent = `${gmail.email} · Gmail connected`;
+      if (pAv) pAv.textContent = (gmail.name || gmail.email || 'QL').slice(0, 2).toUpperCase();
     } else {
       if (ghLine) ghLine.textContent = 'Not connected · tap to sign in with token';
       if (pName) pName.textContent = 'Local developer';
-      if (pSub) pSub.textContent = 'Offline vault · connect GitHub to sync';
-      if (pAv) pAv.textContent = 'PD';
+      if (pSub) pSub.textContent = 'Offline vault · connect Gmail or GitHub';
+      if (pAv) pAv.textContent = 'QL';
     }
 
     const vLabel = $('#vaultLabel');
@@ -519,7 +533,7 @@
     if (!line) return;
     const standalone = IS_SHELL || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (standalone) line.textContent = 'Installed as Android app';
-    else if (state.installPrompt) line.textContent = 'Add Pocket Developer Lab to home screen';
+    else if (state.installPrompt) line.textContent = 'Add Quantum Lab to home screen';
     else line.textContent = 'Open in Chrome/Edge or download the APK';
   }
 
@@ -560,6 +574,7 @@
       case 'new-project': window.PDLStudios.openProjectWizard(); break;
       case 'build-apk': window.PDLStudios.openApkStudio(state.aiProjectId); break;
       case 'preview': openLastWorkspace(); break;
+      case 'gmail-connect': window.PDLGmail?.openSheet?.(); break;
       case 'github-studio': window.PDLStudios.openGitHubStudio(state.aiProjectId); break;
       case 'security': window.PDLStudios.openSecurityAuditSheet(); break;
       case 'plans': window.PDLStudios.openPlansSheet(); break;
@@ -775,10 +790,11 @@
     updateStorageLine();
     renderBuild();
 
-    const initial = location.hash.replace('#', '') || 'home';
+    const initial = location.hash.replace('#', '') || 'ai';
     setView(initial, { scroll: false });
 
     fetchBuild();
+    window.PDLGmail?.maybeAutoConnectOnBoot?.();
 
     if (!IS_SHELL && 'serviceWorker' in navigator && location.protocol === 'https:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -1,5 +1,5 @@
-/* Pocket Developer Lab — offline shell */
-const CACHE = 'pdl-shell-v1.3.0';
+/* Quantum Lab — offline shell */
+const CACHE = 'ql-shell-v1.3.0';
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   './devtools.js',
   './marketplace.js',
   './ui-studios.js',
+  './gmail.js',
   './app.js',
   './workspace.js',
   './vendor/editor.bundle.js',

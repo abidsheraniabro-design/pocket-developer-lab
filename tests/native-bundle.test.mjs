@@ -93,3 +93,27 @@ test('third-party runtime licensing is documented', () => {
     assert.ok(notices.includes(name), `notices mention ${name}`);
   }
 });
+
+test('Quantum Lab branding, chat-first drawer shell, and 1-tap Gmail bridge are wired', () => {
+  const stringsXml = text('android/app/src/main/res/values/strings.xml');
+  assert.match(stringsXml, /Quantum Lab/);
+
+  const manifest = JSON.parse(text('web/manifest.webmanifest'));
+  assert.equal(manifest.name, 'Quantum Lab');
+  assert.equal(manifest.short_name, 'Quantum Lab');
+
+  const html = text('web/index.html');
+  assert.match(html, /<title>Quantum Lab<\/title>/);
+  assert.match(html, /class="view is-active" id="view-ai"/);
+  assert.match(html, /id="menuDrawerBtn"/);
+  assert.match(html, /id="chatDrawerWrap"/);
+  assert.match(html, /id="drawerChatList"/);
+  assert.match(html, /id="drawerNewChatBtn"/);
+  assert.match(html, /id="aiComposerDock"/);
+  assert.match(html, /src="\.\/gmail\.js"/);
+
+  const activity = text('android/app/src/main/java/com/pocketdevlab/app/MainActivity.java');
+  for (const symbol of ['connectGmailAccount', 'getGmailAccount', 'disconnectGmailAccount', 'peekApiKeyClipboard', 'newChooseAccountIntent']) {
+    assert.ok(activity.includes(symbol), `MainActivity includes ${symbol}`);
+  }
+});

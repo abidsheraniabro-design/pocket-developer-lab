@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Pocket Developer Lab",
-  "short_name": "Pocket Dev Lab",
-  "description": "An AI-powered development laboratory for Android: projects, agents, builds and deployment.",
+  "name": "Quantum Lab",
+  "short_name": "Quantum Lab",
+  "description": "Quantum Lab — an AI-powered development laboratory for Android: chat, projects, agents, builds and deployment.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

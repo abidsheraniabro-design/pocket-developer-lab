@@ -1,7 +1,10 @@
 package com.pocketdevlab.app;
 
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
@@ -58,15 +61,17 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class MainActivity extends Activity {
 
-    private static final String TAG = "PocketDevLab";
+    private static final String TAG = "QuantumLab";
     private static final String APP_HOST = "app.local";
     private static final String START_URL = "https://" + APP_HOST + "/index.html";
     private static final int REQ_FILE_CHOOSER = 4127;
     private static final int REQ_EXPORT_FILE = 4128;
+    private static final int REQ_GMAIL_PICKER = 4129;
 
     private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
     private static final String KEY_ALIAS = "pdl_vault_aes_v1";
     private static final String VAULT_PREFS = "pdl_secure_vault";
+    private static final String GMAIL_PREFS = "ql_gmail_account";
     private static final int GCM_TAG_BITS = 128;
     private static final int GCM_IV_BYTES = 12;
 
@@ -127,6 +132,18 @@ public class MainActivity extends Activity {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl(START_URL);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript("window.PDLGmail&&window.PDLGmail.onFocus&&window.PDLGmail.onFocus()", null);
+                }
+            });
         }
     }
 
@@ -237,8 +254,55 @@ public class MainActivity extends Activity {
         return new String(plain, StandardCharsets.UTF_8);
     }
 
+    private String detectKeyProvider(String raw) {
+        if (raw == null || raw.length() < 16 || raw.length() > 256 || raw.contains(" ") || raw.contains("\n")) {
+            return "";
+        }
+        if (raw.startsWith("AIza")) return "gemini";
+        if (raw.startsWith("sk-or-v1-")) return "openrouter";
+        if (raw.startsWith("gsk_")) return "groq";
+        if (raw.startsWith("csk-")) return "cerebras";
+        if (raw.startsWith("hf_")) return "huggingface";
+        if (raw.startsWith("nvapi-")) return "nvidia";
+        if (raw.startsWith("ghp_") || raw.startsWith("github_pat_")) return "github-models";
+        return "";
+    }
+
     private SharedPreferences vaultPrefs() {
         return getSharedPreferences(VAULT_PREFS, MODE_PRIVATE);
+    }
+
+    private SharedPreferences gmailPrefs() {
+        return getSharedPreferences(GMAIL_PREFS, MODE_PRIVATE);
+    }
+
+    private String getGmailAccountJson() {
+        try {
+            SharedPreferences prefs = gmailPrefs();
+            String email = prefs.getString("email", "");
+            if (email == null || email.trim().isEmpty()) {
+                return "{\"connected\":false}";
+            }
+            JSONObject obj = new JSONObject();
+            obj.put("connected", true);
+            obj.put("email", email.trim());
+            obj.put("name", prefs.getString("name", ""));
+            obj.put("connectedAt", prefs.getLong("connectedAt", 0L));
+            return obj.toString();
+        } catch (Exception e) {
+            return "{\"connected\":false}";
+        }
+    }
+
+    private void emitGmailUpdate(String handler, String jsonPayload) {
+        if (webView == null) return;
+        String script = "window.PDLGmail&&window.PDLGmail." + handler + "&&window.PDLGmail." + handler + "("
+                + JSONObject.quote(jsonPayload == null ? "{}" : jsonPayload) + ")";
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(script, null);
+            }
+        });
     }
 
     /** Native bridge exposed only to the local app.local origin. */
@@ -319,6 +383,73 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void clearVault() {
             vaultPrefs().edit().clear().apply();
+        }
+
+        /* ---------------- 1-Tap Gmail Account & Key Auto-Detect ---------------- */
+
+        @JavascriptInterface
+        public String getGmailAccount() {
+            return getGmailAccountJson();
+        }
+
+        @JavascriptInterface
+        public boolean connectGmailAccount() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = AccountManager.newChooseAccountIntent(
+                            null,
+                            null,
+                            new String[]{"com.google"},
+                            null,
+                            null,
+                            null,
+                            null
+                    );
+                    startActivityForResult(intent, REQ_GMAIL_PICKER);
+                } catch (Exception e) {
+                    Log.e(TAG, "Gmail account chooser failed", e);
+                    Toast.makeText(MainActivity.this, "No Google account picker available", Toast.LENGTH_SHORT).show();
+                    emitGmailUpdate("onCancelled", "{\"error\":\"unavailable\"}");
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean disconnectGmailAccount() {
+            gmailPrefs().edit().clear().apply();
+            emitGmailUpdate("onAccount", "{\"connected\":false}");
+            return true;
+        }
+
+        @JavascriptInterface
+        public String peekApiKeyClipboard() {
+            final JSONObject result = new JSONObject();
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+                        ClipData.Item item = cm.getPrimaryClip().getItemAt(0);
+                        CharSequence cs = item != null ? item.coerceToText(MainActivity.this) : null;
+                        String raw = cs != null ? cs.toString().trim() : "";
+                        String provider = detectKeyProvider(raw);
+                        if (!provider.isEmpty()) {
+                            result.put("found", true);
+                            result.put("providerId", provider);
+                            result.put("key", raw);
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    latch.countDown();
+                }
+            });
+            try {
+                latch.await(450, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ignored) {
+            }
+            return result.toString();
         }
 
         @JavascriptInterface
@@ -681,6 +812,35 @@ public class MainActivity extends Activity {
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
+            return;
+        }
+        if (requestCode == REQ_GMAIL_PICKER) {
+            if (resultCode == RESULT_OK && data != null) {
+                String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+                if (email != null && !email.trim().isEmpty()) {
+                    String cleanEmail = email.trim();
+                    String localPart = cleanEmail.contains("@") ? cleanEmail.substring(0, cleanEmail.indexOf('@')) : cleanEmail;
+                    String displayName = localPart.replace('.', ' ').replace('_', ' ').trim();
+                    if (!displayName.isEmpty()) {
+                        StringBuilder sb = new StringBuilder();
+                        for (String part : displayName.split("\\s+")) {
+                            if (!part.isEmpty()) {
+                                if (sb.length() > 0) sb.append(' ');
+                                sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+                            }
+                        }
+                        displayName = sb.toString();
+                    }
+                    gmailPrefs().edit()
+                            .putString("email", cleanEmail)
+                            .putString("name", displayName)
+                            .putLong("connectedAt", System.currentTimeMillis())
+                            .apply();
+                    emitGmailUpdate("onAccount", getGmailAccountJson());
+                    return;
+                }
+            }
+            emitGmailUpdate("onCancelled", "{\"cancelled\":true}");
             return;
         }
         if (requestCode == REQ_EXPORT_FILE) {

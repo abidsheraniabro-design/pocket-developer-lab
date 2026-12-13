@@ -377,7 +377,7 @@
                 ${window.PDLVault.renderDiffHtml(c.before, c.after, { maxLines: 40 })}
               </div>`).join('')}
           </div>
-          <div class="field"><label for="ghCommitMsg">Commit Message</label><input id="ghCommitMsg" value="Update from Pocket Developer Lab" /></div>
+          <div class="field"><label for="ghCommitMsg">Commit Message</label><input id="ghCommitMsg" value="Update from Quantum Lab" /></div>
           <div class="btn-row">
             <button class="btn primary" id="ghPushBtn">Commit &amp; Push</button>
             <button class="btn ghost" id="ghPullBtn">Pull</button>

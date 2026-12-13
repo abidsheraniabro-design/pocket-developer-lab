@@ -80,6 +80,20 @@ test('native Android settings actions are safely bridged', () => {
   assert.match(activity, /ACTION_WIRELESS_SETTINGS/);
 });
 
+test('Android development toolchain and APK install flow are wired', () => {
+  const settings = text('web/settings.js');
+  for (const tool of ['Kotlin / Java + Gradle', 'Android SDK', 'Flutter', 'React Native', 'C / C++', 'Python', 'HTML / CSS / JavaScript']) {
+    assert.match(settings, new RegExp(tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.match(settings, /installApkBytes/);
+  assert.match(settings, /data-set-action="choose-apk"/);
+  const vault = text('web/vault.js');
+  assert.match(vault, /function installApkBytes/);
+  const activity = text('android/app/src/main/java/com/pocketdevlab/app/MainActivity.java');
+  assert.match(activity, /public boolean installApk\(/);
+  assert.match(activity, /FileProvider\.getUriForFile/);
+});
+
 test('service worker and version stay in sync', () => {
   const sw = text('web/sw.js');
   assert.match(sw, /ql-shell-v1\.4\.0/);

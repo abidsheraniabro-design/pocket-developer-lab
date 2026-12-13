@@ -484,6 +484,13 @@
     return true;
   }
 
+  function installApkBytes(filename, bytes) {
+    if (native() && typeof window.PDLNative.installApk === 'function') {
+      return window.PDLNative.installApk(filename || 'app.apk', bytesToBase64(bytes));
+    }
+    return false;
+  }
+
   async function exportProjectZip(projectId, projectName = 'project') {
     if (!window.PDL_EDITOR || !window.PDL_EDITOR.fflate) {
       throw new Error('ZIP library not loaded');
@@ -565,6 +572,7 @@
     base64ToBytes,
     bytesToBase64,
     downloadBytes,
+    installApkBytes,
     exportProjectZip,
     httpFetch,
     loadProjects,

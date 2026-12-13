@@ -71,6 +71,7 @@
     slashCommands: [],
     mcpServers: [],
     diagnostics: { hud: false, netInspector: true },
+    androidDev: { installed: {}, sdkChannel: 'stable' },
     claudeMemory: '',
     projectOverrides: {}
   };
@@ -877,19 +878,43 @@
       },
       'android-dev': {
         title: 'Android Development',
-        lede: 'Build Kotlin, Flutter and React Native apps on-device. Gradle and the Android SDK are not bundled in the APK.',
-        body: `${card('Toolchain', `
-          ${kv('Node.js', 'bundled in Ubuntu runtime')}
-          ${kv('Gradle', 'not installed')}
-          ${kv('Android SDK', 'not installed')}
-        `)}${card('Build in the cloud', `
-          <p class="set-hint">This repository already builds its own APK with GitHub Actions. Use the APK Builder studio for real Gradle builds.</p>
-          <button type="button" class="btn primary sm" data-set-action="open-apk-studio">Open APK Builder</button>
-        `)}`
+        lede: 'Install the Android toolchain inside the bundled Ubuntu container, then build and install APKs on this phone.',
+        body: renderAndroidDevelopment()
       }
     };
     const info = map[kind] || map.termux;
     return `<p class="set-lede">${esc(info.lede)}</p>${info.body}`;
+  }
+
+  const ANDROID_DEV_TOOLS = [
+    { id: 'core', title: 'Kotlin / Java + Gradle', size: '≈650 MB', detail: 'JDK 17, Kotlin compiler, Gradle, Git, ZIP tools', command: 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y openjdk-17-jdk kotlin gradle git unzip zip curl wget' },
+    { id: 'sdk', title: 'Android SDK', size: '≈2–4 GB', detail: 'Command-line tools, platform-tools, Android 35 and build-tools', command: 'set -e; apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y unzip wget; mkdir -p /opt/android-sdk/cmdline-tools; cd /tmp; wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O android-tools.zip; rm -rf /opt/android-sdk/cmdline-tools/latest /tmp/cmdline-tools; unzip -q android-tools.zip -d /tmp/cmdline-tools; mv /tmp/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest; yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null 2>&1 || true; /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/android-sdk "platform-tools" "platforms;android-35" "build-tools;35.0.0"; printf "export ANDROID_HOME=/opt/android-sdk\\nexport PATH=\\$PATH:\\$ANDROID_HOME/platform-tools:\\$ANDROID_HOME/cmdline-tools/latest/bin\\n" > /etc/profile.d/android-sdk.sh' },
+    { id: 'flutter', title: 'Flutter', size: '≈1.5 GB', detail: 'Flutter stable SDK and Linux build prerequisites', command: 'set -e; apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y git curl unzip xz-utils zip libglu1-mesa; if [ -d /opt/flutter/.git ]; then cd /opt/flutter && git pull --ff-only; else git clone --depth 1 -b stable https://github.com/flutter/flutter.git /opt/flutter; fi; /opt/flutter/bin/flutter precache' },
+    { id: 'react-native', title: 'React Native', size: '≈700 MB', detail: 'Node, npm and React Native CLI helpers', command: 'set -e; apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs npm; npm install -g react-native-cli' },
+    { id: 'cpp', title: 'C / C++', size: '≈350 MB', detail: 'GCC, G++, CMake, Ninja and Make', command: 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential cmake ninja-build' },
+    { id: 'python', title: 'Python', size: '≈180 MB', detail: 'Python 3, pip, venv and native build headers', command: 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip python3-venv python3-dev' },
+    { id: 'web', title: 'HTML / CSS / JavaScript', size: '≈120 MB', detail: 'Node.js, npm and a local static web toolchain', command: 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs npm' }
+  ];
+
+  function renderAndroidDevelopment() {
+    const installed = prefs.androidDev?.installed || {};
+    const rows = ANDROID_DEV_TOOLS.map((tool) => {
+      const ready = installed[tool.id] === true;
+      return `<div class="set-list-item">
+        <span class="settings-row-main"><strong>${esc(tool.title)} ${badge(tool.size)}</strong><small>${esc(tool.detail)}</small></span>
+        <button type="button" class="btn ${ready ? 'ghost' : 'primary'} sm" data-set-action="install-dev-tool" data-dev-tool="${esc(tool.id)}">${ready ? 'Reinstall' : 'Install'}</button>
+      </div>`;
+    }).join('');
+    return `${card('Build Android apps on this phone', `
+      <div class="set-status-line"><span class="status ok"><span class="dot"></span><span>Ubuntu tool container</span></span><span class="set-hint">Tools install only when you choose them.</span></div>
+      <p class="set-hint">Kotlin/Java, Android SDK, Flutter, React Native, C/C++, Python and HTML/CSS/JavaScript are supported through the real terminal. Storage estimates are approximate and packages may vary by CPU/architecture.</p>
+      <button type="button" class="btn ghost sm" data-set-action="open-terminal">Open terminal</button>
+    `)}${card('Install tools', rows)}${card('Build & install', `
+      <p class="set-hint">APK Builder generates a real Gradle project and can build through GitHub Actions. After downloading an APK, select it below to open Android’s installer on the phone.</p>
+      <div class="set-actions"><button type="button" class="btn primary sm" data-set-action="open-apk-studio">Open APK Builder</button><button type="button" class="btn ghost sm" data-set-action="choose-apk">Install APK</button></div>
+      <input type="file" id="installApkFile" accept=".apk,application/vnd.android.package-archive" hidden />
+      <p class="set-hint" id="devToolProbe">APK installation requires the Android APK build and the “install unknown apps” permission for Quantum Lab.</p>
+    `)}${note('Install size is not the APK size: the Android SDK and Flutter are large developer toolchains. Keep several GB free before installing them.')}`;
   }
 
   function sectionGitHub() {
@@ -1169,6 +1194,9 @@
       };
       el.addEventListener(eventName, handler);
     });
+    root.querySelector('#installApkFile')?.addEventListener('change', (event) => {
+      installSelectedApk(event.target.files?.[0]);
+    });
   }
 
   function onOverlayClick(event) {
@@ -1185,7 +1213,7 @@
 
   /* ---------------- actions ---------------- */
 
-  async function runAction(action) {
+  async function runAction(action, source = null) {
     switch (action) {
       case 'save-backend': await saveBackend(); break;
       case 'test-backend': await testBackend(); break;
@@ -1201,6 +1229,8 @@
       case 'open-github': window.PDLStudios?.openGitHubStudio?.(); break;
       case 'open-harnesses': window.QLHarnesses?.openHarnessesSheet?.(); break;
       case 'open-apk-studio': close(); window.PDLStudios?.openApkStudio?.(); break;
+      case 'install-dev-tool': await installDevTool(source?.dataset?.devTool); break;
+      case 'choose-apk': $('#installApkFile')?.click(); break;
       case 'add-mcp': addMcp(); break;
       case 'add-slash': addSlash(); break;
       case 'add-rule': addRule(); break;
@@ -1220,6 +1250,43 @@
       case 'open-wireless-settings': openNativeSettings('wireless'); break;
       case 'clear-net': netLog.length = 0; renderNetlog(); break;
       default: break;
+    }
+  }
+
+  async function installDevTool(toolId) {
+    const tool = ANDROID_DEV_TOOLS.find((item) => item.id === toolId);
+    const probe = $('#devToolProbe');
+    if (!tool) return;
+    if (!window.PDLTerminal?.runCommand) { notify('Open the Android APK to install local tools.'); return; }
+    if (probe) probe.textContent = `Installing ${tool.title}… keep Quantum Lab open.`;
+    try {
+      const result = await window.PDLTerminal.runCommand(tool.command, { echo: true });
+      if (result?.code !== 0) throw new Error(`Installer exited with code ${result.code}`);
+      prefs.androidDev = prefs.androidDev || { installed: {}, sdkChannel: 'stable' };
+      prefs.androidDev.installed = { ...(prefs.androidDev.installed || {}), [tool.id]: true };
+      persist();
+      if (probe) probe.textContent = `${tool.title} installed successfully.`;
+      render('android-dev');
+    } catch (error) {
+      if (probe) probe.textContent = `Could not install ${tool.title}: ${error?.message || 'terminal error'}`;
+      notify(error?.message || `Could not install ${tool.title}`);
+    }
+  }
+
+  async function installSelectedApk(file) {
+    if (!file) return;
+    const probe = $('#devToolProbe');
+    if (!/\.apk$/i.test(file.name)) { if (probe) probe.textContent = 'Choose an .apk file.'; return; }
+    if (file.size > 120 * 1024 * 1024) { if (probe) probe.textContent = 'APK is larger than the 120 MB safety limit.'; return; }
+    if (probe) probe.textContent = `Preparing ${file.name}…`;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const ok = await window.PDLVault?.installApkBytes?.(file.name, bytes);
+      if (!ok) throw new Error('APK installation is available in the Android APK only.');
+      if (probe) probe.textContent = 'Android installer opened.';
+    } catch (error) {
+      if (probe) probe.textContent = error?.message || 'Could not open Android installer.';
+      notify(error?.message || 'Could not install APK');
     }
   }
 

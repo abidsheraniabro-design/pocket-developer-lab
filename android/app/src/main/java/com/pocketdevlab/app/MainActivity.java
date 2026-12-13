@@ -30,6 +30,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
 import com.pocketdevlab.app.linux.LinuxManager;
 
 import org.json.JSONArray;
@@ -39,6 +41,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -514,6 +518,38 @@ public class MainActivity extends Activity {
                 return true;
             } catch (Exception e) {
                 Log.e(TAG, "Export failed", e);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean installApk(String filename, String base64Data) {
+            if (base64Data == null || base64Data.trim().isEmpty()) return false;
+            try {
+                byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                if (bytes.length < 4 || bytes.length > 120 * 1024 * 1024) return false;
+                File dir = new File(getCacheDir(), "apks");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                String safe = filename == null ? "app.apk" : filename.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (!safe.toLowerCase(Locale.US).endsWith(".apk")) safe += ".apk";
+                File apk = new File(dir, safe);
+                try (FileOutputStream out = new FileOutputStream(apk)) {
+                    out.write(bytes);
+                }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", apk);
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(intent);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "No Android package installer available", Toast.LENGTH_LONG).show();
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                Log.e(TAG, "APK install handoff failed", e);
                 return false;
             }
         }

@@ -89,6 +89,7 @@ tasks.named('preBuild').configure { dependsOn syncWebAssets }
 tasks.named('clean').configure { delete generatedAssetsRoot }
 
 dependencies {
+    implementation 'androidx.core:core:1.13.1'
     // Pure-Java XZ decoder used to extract the bundled Ubuntu rootfs in-app.
     implementation 'org.tukaani:xz:1.9'
 }

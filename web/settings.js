@@ -16,7 +16,7 @@
 
   const DEFAULTS = {
     version: 1,
-    theme: { mode: 'dark', palette: 'quantum' },
+    theme: { mode: 'dark', palette: 'quantum', lightPalette: 'porcelain', darkPalette: 'quantum' },
     appearance: {
       chatScale: 1,
       wrapCode: true,
@@ -103,6 +103,18 @@
 
   let prefs = loadPrefs();
 
+  function effectiveMode() {
+    const mode = prefs.theme.mode;
+    if (mode === 'auto') return systemLight() ? 'light' : 'dark';
+    return mode === 'light' ? 'light' : 'dark';
+  }
+
+  function activePaletteId() {
+    const mode = effectiveMode();
+    const id = mode === 'light' ? prefs.theme.lightPalette : prefs.theme.darkPalette;
+    return PALETTE_MAP[id] ? id : (mode === 'light' ? 'porcelain' : 'quantum');
+  }
+
   function persist() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
     window.dispatchEvent(new CustomEvent('pdl:prefs-change', { detail: { prefs } }));
@@ -116,15 +128,15 @@
       node = node[parts[i]];
     }
     node[parts[parts.length - 1]] = value;
-    persist();
     applyPrefs();
+    persist();
     return value;
   }
 
   function patchPrefs(patch) {
     prefs = merge(prefs, patch);
-    persist();
     applyPrefs();
+    persist();
   }
 
   /* ---------------- palettes (25 built-in, AntiGem-style) ---------------- */
@@ -184,6 +196,20 @@
   const PALETTE_MAP = Object.fromEntries(PALETTES.map((p) => [p.id, p]));
   const PALETTE_VARS = ['--bg', '--bg-2', '--surface', '--surface-2', '--line', '--line-strong', '--text', '--muted', '--accent', '--accent-soft'];
 
+  // Per-mode palette memory; also migrates older saves that only stored one palette id.
+  (function normalizeThemePrefs() {
+    const theme = prefs.theme;
+    const light = PALETTE_MAP[theme.lightPalette];
+    const dark = PALETTE_MAP[theme.darkPalette];
+    if (!light || light.mode !== 'light') theme.lightPalette = 'porcelain';
+    if (!dark || dark.mode !== 'dark') theme.darkPalette = 'quantum';
+    const saved = PALETTE_MAP[theme.palette];
+    if (saved) {
+      if (saved.mode === 'light') theme.lightPalette = saved.id;
+      else theme.darkPalette = saved.id;
+    }
+  })();
+
   function paletteName(id) {
     return (PALETTE_MAP[id] || PALETTE_MAP.quantum).name;
   }
@@ -202,7 +228,9 @@
     root.classList.toggle('theme-light', effective === 'light');
 
     PALETTE_VARS.forEach((name) => root.style.removeProperty(name));
-    const pal = PALETTE_MAP[prefs.theme.palette] || PALETTE_MAP.quantum;
+    const paletteId = activePaletteId();
+    prefs.theme.palette = paletteId;
+    const pal = PALETTE_MAP[paletteId] || PALETTE_MAP.quantum;
     if (pal.id !== 'quantum') {
       Object.entries(pal.vars).forEach(([name, value]) => root.style.setProperty(name, value));
       root.style.colorScheme = effective === 'light' ? 'light' : 'dark';
@@ -337,20 +365,21 @@
 
   function sectionThemes() {
     const mode = prefs.theme.mode;
+    const active = activePaletteId();
     const grouped = PALETTES.reduce((acc, p) => { (acc[p.mode] = acc[p.mode] || []).push(p); return acc; }, {});
     return `
       <p class="set-lede">Light and dark mode, plus the full 25-palette gallery. Palettes change the app background, surfaces and accent colour.</p>
       <div class="set-seg" id="themeModeSeg">
         ${['auto', 'light', 'dark'].map((m) => `<button type="button" data-theme-mode="${m}" class="${mode === m ? 'is-active' : ''}">${m === 'auto' ? 'Auto (System)' : m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
       </div>
-      ${note('Auto follows your Android system-wide light/dark setting.')}
+      ${note('Auto follows your Android system-wide light/dark setting. Your light and dark palettes are remembered separately.')}
       ${['dark', 'light'].map((kind) => `
         <h3 class="set-h">${kind === 'dark' ? 'Dark themes' : 'Light themes'} <span>${grouped[kind].length}</span></h3>
         <div class="palette-grid">
-          ${grouped[kind].map((p) => `<button type="button" class="palette-card ${prefs.theme.palette === p.id ? 'is-active' : ''}" data-palette="${p.id}">
+          ${grouped[kind].map((p) => `<button type="button" class="palette-card ${active === p.id ? 'is-active' : ''}" data-palette="${p.id}">
             ${swatch(p)}
             <span class="palette-name">${esc(p.name)}</span>
-            ${prefs.theme.palette === p.id ? icon('check', 'palette-check') : ''}
+            ${active === p.id ? icon('check', 'palette-check') : ''}
           </button>`).join('')}
         </div>`).join('')}
       ${note('Quantum is the default palette. Every palette is local and works offline.')}
@@ -965,7 +994,7 @@
   const IS_SHELL = /PocketDevLab\//.test(navigator.userAgent);
 
   const SECTIONS = [
-    { id: 'themes', title: 'Themes', subtitle: 'Light and dark mode, and the theme gallery', icon: 'settings', group: 'Experience', render: sectionThemes, badge: () => `${prefs.theme.mode} · ${paletteName(prefs.theme.palette)}` },
+    { id: 'themes', title: 'Themes', subtitle: 'Light and dark mode, and the theme gallery', icon: 'settings', group: 'Experience', render: sectionThemes, badge: () => `${prefs.theme.mode} · ${paletteName(activePaletteId())}` },
     { id: 'appearance', title: 'Appearance', subtitle: 'Chat text size, layout and motion', icon: 'layers', group: 'Experience', render: sectionAppearance, badge: () => `${Math.round(prefs.appearance.chatScale * 100)}%` },
 
     { id: 'servers', title: 'Servers & Connectivity', subtitle: 'Bundled runtime and WebSocket bridge', icon: 'cloud', group: 'Connectivity', render: sectionServers, badge: () => prefs.servers.mode === 'server' ? 'WebSocket' : 'This phone' },
@@ -1717,6 +1746,8 @@
         const p = PALETTE_MAP[btn.dataset.palette];
         if (!p) return;
         const patch = { theme: { palette: p.id, mode: p.mode } };
+        if (p.mode === 'light') patch.theme.lightPalette = p.id;
+        else patch.theme.darkPalette = p.id;
         patchPrefs(patch);
         render('themes');
         notify(`${p.name} theme applied`);
